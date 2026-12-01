@@ -11,6 +11,8 @@ const base = process.env.GAME_TEST_URL || 'http://127.0.0.1:8002/zero-human-comp
     await page.evaluate(async()=>{await (window.gameTransport||fetch)('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reset'})})});
     await page.reload();
     await page.waitForSelector('.flow-node');
+    const network=await page.locator('.flow-edge').count();
+    if(network!==15||await page.locator('.flow-edge.sent,.flow-edge[marker-end]').count())throw Error('Network reveals the next step');
     await page.click('[data-speed="1"]');
     await page.evaluate(()=>window.api('/api/config',{auto_approve:true}));
     await page.click('#quick-demo');
@@ -24,13 +26,13 @@ const base = process.env.GAME_TEST_URL || 'http://127.0.0.1:8002/zero-human-comp
     await page.click('[data-speed="16"]');
     await page.waitForFunction(()=>document.querySelector('[data-speed="16"]').classList.contains('active'));
     await page.click('#flow-pause');
-    await page.waitForFunction(()=>document.querySelectorAll('.flow-node.done').length===10,null,{timeout:15000});
+    await page.waitForSelector('.map-finish.complete',{timeout:15000});
     const s=await getState();
     if(s.order.quantity!==110||s.order.total!==60000||!s.config.auto_approve)throw Error('Wrong synthetic result');
     if(s.events.filter(e=>e.kind==='transfer').length!==21)throw Error('Missing transfers');
     for(const step of s.steps){
       await page.selectOption('#map-step',String(step.number));
-      if(await page.locator('.flow-edge.sent').count()!==step.routes.length)throw Error('Map does not match step '+step.number);
+      if(await page.locator('.flow-edge').count()!==network||await page.locator('.flow-edge.sent').count())throw Error('Network changed when filtering step '+step.number);
     }
     await page.selectOption('#map-step','');
     await page.screenshot({path:'/tmp/zh-simulation-map.png',fullPage:true});

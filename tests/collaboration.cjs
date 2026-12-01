@@ -10,7 +10,8 @@ const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8002/zero-human-company/
   await page.reload();await page.waitForSelector('.flow-node');
   for(const selector of ['.metrics','.hero-card','.eyebrow','#progress-value'])if(await page.locator(selector).count())throw Error('Removed element remains: '+selector);
   if((await page.locator('body').innerText()).includes('Браузерное демо'))throw Error('Removed phrase remains');
-  if(await page.locator('.flow-node .station-person').count()!==10)throw Error('Each department needs a worker');
+  const crews=await page.locator('.flow-node').evaluateAll(nodes=>nodes.map(node=>node.querySelectorAll('.station-person').length));
+  if(crews.length!==10||crews.some(n=>n<2)||new Set(crews).size!==10)throw Error('Each station needs a team of a different size');
   if(await page.locator('.flow-node.collapsed').count()!==10)throw Error('Inactive agents must be collapsed');
   if((await page.evaluate(async()=>(await(window.gameTransport||fetch)('/api/state')).json())).config.auto_approve)throw Error('Human decision must be the default');
   if(await page.locator('.console,#tables-view,#handoff-live').count())throw Error('Removed console or terminals remain');

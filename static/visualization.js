@@ -3,11 +3,12 @@ window.GameVisuals = (() => {
   const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const $ = s => document.querySelector(s);
   const name = (s, id) => id === 0 ? 'Команда' : s.agents[id - 1].name;
-  const mapNames = {2:'Партнёры', 10:'Логистика'};
   const status = {waiting:'Ожидает входящие данные',ready:'Ваш ход',working:'Работает',approval:'Ждёт решения капитана',done:'Работа завершена'};
-  const points = {1:[140,159], 2:[380,159], 3:[620,159], 5:[860,159], 6:[1100,159],
-                  4:[620,405], 7:[860,405], 8:[1100,405], 9:[860,651], 10:[620,651], 0:[380,651]};
-  const board={width:1240,height:869},halfWidth=96,cardTop=-39,expandedBottom=107;
+  const external = new Set([4,7,8,10]);
+  const points = {1:[164,280],2:[435,280],3:[706,280],4:[1036,280],8:[1311,280],
+                  9:[164,585],5:[435,585],6:[706,585],7:[1036,585],10:[1311,585],0:[706,789]};
+  const board={width:1480,height:950},halfWidth=96,cardTop=-39,expandedBottom=107;
+  const dockX=[270,740,1210],dockY=904;
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   let selectedStep = null;
   let routePaths=new Map();
@@ -21,7 +22,11 @@ window.GameVisuals = (() => {
   const gold = ['#ffcc6d', '#a76524', '#e69540'];
   const teal = ['#9eddd5', '#407e7c', '#63a6a4'];
   const steel = ['#8c9fb3', '#3e4c60', '#5b6e82'];
-  const boardColors = ['#f9fcff', '#adc3d6', '#d2e0eb'];
+  const platformColors = {
+    inside:['#f5fff9','#a8ccba','#d2ebe0'],
+    external:['#f4faff','#a3c4df','#cfe4f4'],
+    report:['#f9fcff','#b3c9db','#dce9f2']
+  };
 
   function solid(x, y, z, width, depth, height, colors) {
     const right = x + width, front = y + depth, top = z + height;
@@ -144,9 +149,9 @@ window.GameVisuals = (() => {
     const tablet=kind==='tablet', folder=kind==='folder';
     return `<path d="M0-2L11-4 14 7 3 10Z" fill="${tablet?'#446481':folder?'#ffc565':'#fffdf7'}" stroke="#577187" stroke-width=".75"/><path d="M3 0L10-1.3M4 3L11 1.7M5 6L9 5.2" stroke="${tablet?'#c3eee7':'#6b8795'}" stroke-width=".85" stroke-linecap="round"/>`;
   }
-  function figure(id, mode, cargo) {
-    const [top,pants,hair]=outfits[id-1];
-    const skin=id%3===0?'#c39376':'#efc8a9';
+  function figure(id, mode, cargo, person=0) {
+    const [top,pants,hair]=outfits[(id+person-1)%outfits.length];
+    const skin=(id+person)%3===0?'#c39376':'#efc8a9';
     const cap=id===7||id===9||id===10;
     return `<ellipse cx="0" cy="0" rx="11" ry="3" fill="#294765" opacity=".19"/>
       <g class="figure-body">
@@ -166,12 +171,22 @@ window.GameVisuals = (() => {
         </g>
       </g>`;
   }
-  function stationPerson(id, delivered) {
+  const crewSizes={1:2,2:4,3:5,4:3,5:7,6:8,7:11,8:6,9:9,10:10};
+  const crewSpots=[
+    [64,-8,-1],[-65,-9,1],[39,13,-1],[-47,12,1],[0,27,1],
+    [83,-4,-1],[-82,-3,1],[-24,22,1],[25,23,-1],[50,-23,-1]
+  ];
+  function stationCrew(id, delivered) {
     const pose=peopleByStation[id];
     if(!pose)return '';
-    const [x,y,mode,cargo]=pose, [px,py]=iso(x,y,8);
+    const [x,y,mode,cargo]=pose, [px,py]=iso(x,y,9);
     const facing=[1,4,6,9,10].includes(id)?-1:1;
-    return `<g transform="translate(${px},${py}) scale(${facing},1)"><g class="station-person ${mode}">${figure(id,mode,id===2&&delivered?'box':cargo)}</g></g>`;
+    const people=crewSpots.slice(0,crewSizes[id]-1).map(([x,y,direction],i)=>{
+      const action=mode==='sort'?'sort':i%3===0?'point':'desk';
+      return {x,y,direction,scale:i%2===0?.73:.66,action,cargo,person:i+1};
+    });
+    people.push({x:px,y:py,direction:facing,scale:.91,action:mode,cargo:id===2&&delivered?'box':cargo,person:0});
+    return people.sort((a,b)=>a.y-b.y).map(p=>`<g transform="translate(${p.x},${p.y}) scale(${p.direction*p.scale},${p.scale})"><g class="station-person ${p.action}" style="--crew-delay:${p.person*-190}ms">${figure(id,p.action,p.cargo,p.person)}</g></g>`).join('');
   }
   const headings=16;
   const vanViews=Array.from({length:headings},(_,index)=>orientedTruck(index));
@@ -204,13 +219,15 @@ window.GameVisuals = (() => {
     const x=(dx/.866+dy/.43)/2,y=(dy/.43-dx/.866)/2;
     return (Math.round(Math.atan2(y,x)*headings/(2*Math.PI))+headings)%headings;
   }
-  function scenery(id, delivered=false) {
-    return `<g class="station-model" aria-hidden="true" transform="translate(0,-77) scale(.84)">
-      ${surface([[-57,-43,-5],[61,-43,-5],[61,47,-5],[-57,47,-5]], '#d5e0e9')}
-      ${solid(-53,-42,0,106,84,8,boardColors)}
-      ${wire([[-51,38,8.5],[51,38,8.5]],'currentColor',1.8)}
+  function scenery(id, delivered=false, active=false) {
+    const palette=platformColors[id===0?'report':external.has(id)?'external':'inside'];
+    const transform=active?'translate(0,-105) scale(1.18)':'translate(0,-86) scale(.93)';
+    return `<g class="station-model${active?' island-expanded':''}" aria-hidden="true" transform="${transform}">
+      ${surface([[-66,-51,-7],[69,-51,-7],[69,53,-7],[-66,53,-7]], '#d8e6e8')}
+      ${solid(-65,-50,0,130,100,9,palette)}
+      ${wire([[-63,46,9.5],[61,46,9.5]],'currentColor',2)}
       ${station(id)}
-      ${stationPerson(id,delivered)}
+      ${stationCrew(id,delivered)}
     </g>`;
   }
   function rounded(points,radius=12){
@@ -222,33 +239,34 @@ window.GameVisuals = (() => {
     }
     return d+` L${points.at(-1)[0]} ${points.at(-1)[1]}`;
   }
+  const connectionKey = (a,b) => a<b?`${a}-${b}`:`${b}-${a}`;
   function route(from,to,expanded){
-    const [ax,ay]=points[from], [bx,by]=points[to];
-    const direction=Math.sign(bx-ax);
-    const bottom=ay+(expanded.has(from)?expandedBottom:39);
-    if(ay===by && Math.abs(ax-bx)===240){
-      return rounded([[ax+halfWidth*direction,ay],[bx-halfWidth*direction,by]]);
-    }
-    if(ay===by){
-      return rounded([[ax+79,ay+cardTop],[ax+79,7],[bx-79,7],[bx-79,by+cardTop]]);
-    }
-    if(from===10&&to===2){
-      return rounded([[ax-halfWidth,ay],[500,ay-12],[500,by+12],[bx+halfWidth,by]],18);
-    }
-    if(direction===0){
-      const port=ax+73;
-      return ay<by?rounded([[port,bottom],[port,by+cardTop]]):rounded([[port,ay+cardTop],[port,by+(expanded.has(to)?expandedBottom:39)]]);
-    }
-    if(ay<by){
-      const offset=direction*62;
-      const lane=ay+171+direction*13;
-      const start=[ax+offset,bottom], end=[bx-offset,by+cardTop];
-      return start[0]===end[0]?rounded([start,end]):rounded([start,[start[0],lane],[end[0],lane],end]);
-    }
-    const offset=direction*36+35;
-    const lane=by+171+direction*13;
-    const start=[ax-offset,ay+cardTop], end=[bx+offset,by+(expanded.has(to)?expandedBottom:39)];
-    return start[0]===end[0]?rounded([start,end]):rounded([start,[start[0],lane],[end[0],lane],end]);
+    const left=(id,dy=0)=>[points[id][0]-halfWidth,points[id][1]+dy];
+    const right=(id,dy=0)=>[points[id][0]+halfWidth,points[id][1]+dy];
+    const top=(id,dx=0)=>[points[id][0]+dx,points[id][1]+cardTop];
+    const bottom=(id,dx=0)=>[points[id][0]+dx,points[id][1]+(expanded.has(id)?expandedBottom:39)];
+    const key=connectionKey(from,to);
+    const paths={
+      '1-2':()=>[right(1),left(2)],
+      '2-3':()=>[right(2),left(3)],
+      '3-5':()=>[bottom(3,-80),[626,426],[515,426],top(5,80)],
+      '5-6':()=>[right(5),left(6)],
+      '4-6':()=>[left(4,22),[867,302],[867,558],right(6,-27)],
+      '6-7':()=>[right(6),left(7)],
+      '6-8':()=>[right(6,29),[900,614],[900,451],[1390,451],bottom(8,79)],
+      '3-6':()=>[bottom(3,80),top(6,80)],
+      '3-4':()=>[right(3),left(4)],
+      '3-7':()=>[right(3,27),[844,307],[844,540],[915,540],[915,568],left(7,-17)],
+      '3-8':()=>[top(3,72),[778,104],[1235,104],top(8,-76)],
+      '7-9':()=>[bottom(7,-70),[966,718],[236,718],bottom(9,72)],
+      '9-10':()=>[bottom(9,-74),[90,744],[1380,744],bottom(10,69)],
+      '2-10':()=>[top(2,-74),[361,130],[420,110],[1420,110],[1441,132],[1441,565],[right(10)[0],585]],
+      '0-10':()=>[right(0),[1235,789],bottom(10,-76)]
+    };
+    const [x]=points[from], [target]=points[to];
+    if(!paths[key])return rounded(x<target?[right(from),left(to)]:[left(from),right(to)]);
+    const vertices=paths[key]();
+    return rounded(from<to?vertices:vertices.reverse(),key==='2-10'?19:12);
   }
   function packet(e,s){return `<rect x="-180" y="-32" width="360" height="68" rx="12"/><text y="-10">${h(name(s,e.data.from))} → ${h(name(s,e.data.to))}</text><text class="packet-text" y="13">${h(e.data.label)}</text><text class="packet-caption" y="28">Шаг ${e.step}</text>`}
   function summary(a,o,truckOut) {
@@ -327,13 +345,13 @@ window.GameVisuals = (() => {
       if(m.dependency&&m.dependency.progress<1)continue;
       m.person.style.display='';
       const speed=snapshot.config.speed;
-      const duration=m.delivery?Math.max(1000,6700/speed):Math.max(780,(2800+Math.min(2600,m.length*4))/speed);
+      const duration=m.delivery?Math.max(1000,8600/speed):Math.max(780,(2800+Math.min(2600,m.length*4))/speed);
       if(reducedMotion.matches)m.progress=1;
       else if(!paused)m.progress+=delta/duration;
       placeMover(m);
       const slot=visible.indexOf(m);
       m.bubble.style.display=slot<0?'none':'';
-      if(slot>=0)m.bubble.setAttribute('transform',`translate(${[220,620,1020][slot]},819)`);
+      if(slot>=0)m.bubble.setAttribute('transform',`translate(${dockX[slot]},${dockY})`);
       if(m.progress>=1){
         m.path.remove();m.person.remove();m.bubble.remove();
         movers=movers.filter(x=>x!==m);
@@ -347,48 +365,67 @@ window.GameVisuals = (() => {
   function graph(s) {
     const sent=s.events.filter(e=>e.kind==='transfer');
     if(activeGame!==s.id){activeGame=s.id;selectedStep=null;finishPaused=false;seen=new Set(s.events.map(e=>e.id));movers=[];if($('#motion-layer'))$('#motion-layer').innerHTML=''}
-    const step = s.steps[(selectedStep ?? s.step) - 1];
     const live = selectedStep === null;
-    const involved=new Set(s.agents.filter(a=>['working','approval'].includes(a.status)).map(a=>a.id));
-    const links=new Map(step.routes.map(r=>[`${r.from}-${r.to}`,{...r,step:step.number}]));
     const relevant = e => live || e.step === selectedStep;
-    for(const e of [...movers.map(m=>m.event),...sent.filter(e=>!seen.has(e.id))]){
-      if(!relevant(e))continue;
-      involved.add(e.data.from);involved.add(e.data.to);
-      const key=`${e.data.from}-${e.data.to}`;
-      if(!links.has(key))links.set(key,{...e.data,step:e.step});
-    }
     const unseen=sent.filter(e=>relevant(e)&&!seen.has(e.id));
+    const links=new Map();
+    for(const step of s.steps)for(const route of step.routes){
+      const key=connectionKey(route.from,route.to);
+      if(!links.has(key))links.set(key,route);
+    }
+    const workers=new Set(s.agents.filter(a=>['working','approval'].includes(a.status)).map(a=>a.id));
+    const involved=new Set(workers);
     const truckOut=!reducedMotion.matches&&(unseen.some(isDelivery)||movers.some(m=>m.delivery));
     const finalTransfer=!reducedMotion.matches&&(unseen.some(isReport)||movers.some(m=>isReport(m.event)));
     const delivered=s.complete&&!truckOut;
     const reportReady=delivered&&!finalTransfer;
+    const inTransit=new Set();
+    if(!reducedMotion.matches){
+      for(const e of [...movers.map(m=>m.event),...unseen]){
+        if(isReport(e)&&truckOut)continue;
+        inTransit.add(connectionKey(e.data.from,e.data.to));
+        involved.add(e.data.from);
+        involved.add(e.data.to);
+        workers.add(e.data.from);
+      }
+    }
     const mapMode=finishPaused||(s.started&&!s.running&&!s.complete)?' scene-paused':'';
-    let svg=`<svg class="process-svg${mapMode}" viewBox="0 0 ${board.width} ${board.height}" role="group" aria-label="Передачи между отделами на шаге ${step.number}"><defs>
-      <pattern id="floor-grid" width="94" height="48" patternUnits="userSpaceOnUse"><path d="M0 24L47 0 94 24 47 48Z" fill="none" stroke="#c7d9e7" stroke-width="1"/></pattern>
-      <radialGradient id="floor-color" cx="52%" cy="35%" r="74%"><stop stop-color="#fbfdff"/><stop offset="1" stop-color="#e6eff6"/></radialGradient>
-      <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#95704a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></marker>
-      <marker id="flow-arrow-done" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#a9632f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></marker>
-    </defs><g aria-hidden="true"><rect width="${board.width}" height="${board.height}" fill="url(#floor-color)"/><rect width="${board.width}" height="763" fill="url(#floor-grid)" opacity=".72"/></g>`;
+    let svg=`<svg class="process-svg${mapMode}" viewBox="0 0 ${board.width} ${board.height}" role="group" aria-label="Карта компании и внешних подрядчиков"><defs>
+      <pattern id="floor-grid" width="94" height="48" patternUnits="userSpaceOnUse"><path d="M0 24L47 0 94 24 47 48Z" fill="none" stroke="#c7d9de" stroke-width="1"/></pattern>
+      <radialGradient id="floor-color" cx="52%" cy="35%" r="74%"><stop stop-color="#fcfefe"/><stop offset="1" stop-color="#edf3f5"/></radialGradient>
+    </defs><g aria-hidden="true">
+      <rect width="${board.width}" height="${board.height}" fill="url(#floor-color)"/>
+      <rect width="${board.width}" height="850" fill="url(#floor-grid)" opacity=".55"/>
+      <rect class="zone-bg zone-bg-inside" x="24" y="24" width="810" height="807" rx="24"/>
+      <rect class="zone-bg zone-bg-external" x="898" y="24" width="558" height="751" rx="24"/>
+      <rect class="logistics-zone" x="1177" y="96" width="266" height="644" rx="18"/>
+      <circle class="zone-chip inside" cx="58" cy="63" r="6"/>
+      <text class="zone-title inside" x="77" y="69">Отделы компании</text>
+      <circle class="zone-chip external" cx="932" cy="63" r="6"/>
+      <text class="zone-title external" x="951" y="69">Внешние подрядчики</text>
+      <text class="zone-group-title" x="1323" y="724">Одна логистическая компания</text>
+    </g>`;
 
     routePaths=new Map();
-    for(const [key,{from,to,label,step:number}] of links){
+    for(const [key,{from,to}] of links){
       const path=route(from,to,involved);
-      routePaths.set(key,path);
-      const done=sent.some(e=>e.step===number&&e.data.from===from&&e.data.to===to);
-      const road=from===10&&to===2;
-      svg+=`<path class="route-underlay${road?' delivery-road':''}" d="${path}" aria-hidden="true"/><path id="edge-${key}" d="${path}" data-from="${from}" data-to="${to}" class="flow-edge ${done?'sent':''}${road?' road-center':''}" marker-end="url(#flow-arrow${done?'-done':''})"><title>${h(label)}</title></path>`;
+      routePaths.set(`${from}-${to}`,path);
+      routePaths.set(`${to}-${from}`,route(to,from,involved));
+      const road=key==='2-10';
+      if(road)svg+=`<path class="delivery-road" d="${path}" aria-hidden="true"/>`;
+      const kind=external.has(from)||external.has(to)?' cross-link':' inside-link';
+      svg+=`<path id="edge-${key}" d="${path}" data-from="${from}" data-to="${to}" class="flow-edge${kind}${inTransit.has(key)?' sent':''}" aria-hidden="true"/>`;
     }
     const compactStatus={waiting:'Ожидает',ready:'Ваш ход',working:'Работает',approval:'Нужно решение',done:'Готово'};
     for(const a of s.agents){
       const [x,y]=points[a.id],expanded=involved.has(a.id);
-      const label=h(mapNames[a.id]??a.name);
+      const label=h(a.name);
       const outgoing=sent.findLast(e=>e.data.from===a.id);
       const dialogue=s.events.findLast(e=>e.kind==='dialogue'&&e.table===a.id);
       const note=a.status==='approval'?['Решение капитана','Подтвердите оплату и оформление договоров.']:a.status==='working'?['Работа помощника',dialogue?.text??a.task]:['Передача результата',outgoing?.data.label??a.task];
-      const highlighted=expanded||step.routes.some(r=>r.from===a.id||r.to===a.id);
-      svg+=`<g class="flow-node agent ${a.status} ${expanded?'expanded':'collapsed'} ${highlighted?'on-route':''} ${a.id===10&&(truckOut||delivered)?'truck-out':''}" data-agent="${a.id}" tabindex="0" role="button" aria-label="Стол ${a.id}: ${h(a.name)}, ${status[a.status]}" transform="translate(${x},${y})">
-        ${scenery(a.id,delivered)}
+      const active=workers.has(a.id), zone=external.has(a.id)?'external':'inside';
+      svg+=`<g class="flow-node agent ${zone} ${a.status} ${expanded?'expanded':'collapsed'} ${active?'island-working':''} ${a.id===10&&(truckOut||delivered)?'truck-out':''}" data-agent="${a.id}" data-zone="${zone}" tabindex="0" role="button" aria-label="Стол ${a.id}: ${h(a.name)}, ${zone==='external'?'внешний подрядчик':'отдел компании'}, в команде ${crewSizes[a.id]}, ${status[a.status]}" transform="translate(${x},${y})">
+        ${scenery(a.id,delivered,active)}
         <rect class="node-card" x="-96" y="-39" width="192" height="${expanded?146:78}" rx="13"/>
         <text class="node-number" x="80" y="-19">${String(a.id).padStart(2,'0')}</text>
         <text class="node-name" x="-80" y="-15">${label}</text>
@@ -398,13 +435,13 @@ window.GameVisuals = (() => {
         ${expanded?`<path class="map-card-divider" d="M-80 37H80"/><foreignObject x="-82" y="46" width="164" height="52"><div xmlns="http://www.w3.org/1999/xhtml" class="map-explanation"><b>${h(note[0])}</b><span>${h(note[1])}</span></div></foreignObject>`:''}</g>`;
     }
     svg+=`<g class="map-finish ${reportReady?'complete':''}" transform="translate(${points[0].join(',')})">${scenery(0)}<rect class="node-card" x="-96" y="-39" width="192" height="78" rx="13"/><circle cx="-70" cy="0" r="12"/><text class="finish-icon" x="-70" y="5">${reportReady?'✓':'◇'}</text><text x="-49" y="-6" class="finish-title">Отчёт о доставке</text><text x="-49" y="14" class="finish-detail">${reportReady?s.order.delivered+' партнёров · резерв '+s.order.reserve:delivered?'Отчёт передают':'Ожидает доставку'}</text></g>
-      <path class="map-dock-divider" d="M34 763H1206"/><text x="40" y="781" class="map-stage-heading">ПЕРЕДАЧИ МЕЖДУ ОТДЕЛАМИ</text>`;
+      <path class="map-dock-divider" d="M40 848H1440"/><text x="43" y="870" class="map-stage-heading">ПЕРЕДАЧИ</text>`;
 
     const hasMotion=movers.length>0||sent.some(e=>relevant(e)&&!seen.has(e.id));
     if(!hasMotion||reducedMotion.matches){
       const recent=sent.filter(relevant).slice(-3);
-      svg+=recent.length?recent.map((e,i)=>`<g class="moving-message recent-map-message" transform="translate(${[220,620,1020][i]},819)">${packet(e,s)}</g>`).join('')
-        :`<text class="map-empty" x="40" y="819">${live?'Передачи появятся, когда отделы начнут работу.':'На этом шаге пока нет завершённых передач.'}</text>`;
+      svg+=recent.length?recent.map((e,i)=>`<g class="moving-message recent-map-message" transform="translate(${dockX[i]},${dockY})">${packet(e,s)}</g>`).join('')
+        :`<text class="map-empty" x="43" y="904">${live?'Передачи появятся, когда отделы начнут работу.':'На этом шаге пока нет завершённых передач.'}</text>`;
     }
     svg+='</svg>';
     if(!$('#map-base'))$('#process-map').innerHTML=`<div id="map-base"></div><svg id="motion-layer" class="motion-layer" viewBox="0 0 ${board.width} ${board.height}" aria-hidden="true"></svg>`;

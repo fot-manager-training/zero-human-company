@@ -4,10 +4,22 @@ const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8015/zero-human-company/
  const page=await browser.newPage({viewport:{width:1600,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);await page.waitForSelector('.flow-node');
  const result=await page.evaluate(async()=>{
   const seed=await api('/api/state'),problems=[];
+  const zoneIds=(name)=>[...document.querySelectorAll(`[data-zone="${name}"]`)].map(node=>Number(node.dataset.agent));
+  if(String(zoneIds('external'))!=='4,7,8,10'||String(zoneIds('inside'))!=='1,2,3,5,6,9')problems.push('Incorrect grouping of departments and contractors');
+  const inactiveWidth=document.querySelector('[data-agent="1"] .station-model').getBBox().width *
+    document.querySelector('[data-agent="1"] .station-model').transform.baseVal.consolidate().matrix.a;
   const overlaps=(a,b)=>a.left<b.right-.5&&a.right>b.left+.5&&a.top<b.bottom-.5&&a.bottom>b.top+.5;
   for(const phase of ['waiting','working','done'])for(const step of seed.steps){
    const s=structuredClone(seed);s.step=step.number;for(const a of s.agents)a.status=phase;GameVisuals.render(s);
    const nodes=new Map([...document.querySelectorAll('.flow-node')].map(n=>[Number(n.dataset.agent),n]));nodes.set(0,document.querySelector('.map-finish'));
+   if(phase==='working'){
+    const island=nodes.get(1).querySelector('.station-model');
+    const activeWidth=island.getBBox().width * island.transform.baseVal.consolidate().matrix.a;
+    if(activeWidth<inactiveWidth*1.2)problems.push('Working islands should be larger');
+   }
+   for(const edge of document.querySelectorAll('.flow-edge')){
+    if(edge.hasAttribute('marker-end')||getComputedStyle(edge).strokeDasharray!=='none')problems.push('Route reveals direction or next step');
+   }
    const cards=[...nodes].map(([id,n])=>[id,n.querySelector('.node-card').getBoundingClientRect()]);
    for(let i=0;i<cards.length;i++)for(let j=i+1;j<cards.length;j++)if(overlaps(cards[i][1],cards[j][1]))problems.push(`${phase}: cards ${cards[i][0]} / ${cards[j][0]}`);
    for(const label of document.querySelectorAll('.map-edge-label,.map-stage-heading'))for(const [id,card]of cards)if(overlaps(label.getBoundingClientRect(),card))problems.push(`${phase}: label ${label.textContent} / card ${id}`);

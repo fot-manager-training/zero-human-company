@@ -109,6 +109,8 @@ body.presenting #company-view .flow-scroll{height:auto;min-height:0;flex:1}
 
 /* The company map is an interactive isometric scene. */
 main:has(#company-view:not(.hidden)) > .page-heading {display:none}
+.shell > main:has(#company-view:not(.hidden)) {max-width:1450px}
+body.presenting .shell > main:has(#company-view:not(.hidden)) {max-width:none}
 #company-view .company-intro {padding:30px 0 18px;line-height:1.12}
 .company-intro h1 {margin:0;color:#1b3246;font-size:clamp(28px,4vw,47px);font-weight:680;letter-spacing:-.05em}
 #company-view .company-floor {
@@ -147,29 +149,41 @@ main:has(#company-view:not(.hidden)) > .page-heading {display:none}
 #company-view .company-floor .flow-scroll {background:var(--floor-base);border:0;border-radius:0}
 .company-floor .flow-scroll::before {color:var(--floor-muted);background:#f6fafc}
 .company-floor .process-svg {background:var(--floor-base)}
-.company-floor .route-underlay {fill:none;stroke:#edf4f9;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
-.company-floor .flow-edge {stroke:#a27a55;stroke-width:1.9;stroke-dasharray:5 5}
-.company-floor .flow-edge.sent {stroke:var(--floor-amber);stroke-width:2.5;stroke-dasharray:none;filter:drop-shadow(0 0 3px #bc854242)}
-.company-floor .station-model {color:#88aabd;opacity:.76;transition:opacity .2s}
-.company-floor .on-route .station-model,
-.company-floor .map-finish .station-model {opacity:1;color:#b77a48}
-.company-floor .working .station-model {color:var(--floor-mint);filter:drop-shadow(0 0 6px #54a9953b)}
+.company-floor .zone-bg {stroke-width:1.6}
+.company-floor .zone-bg-inside {fill:#eaf7ed;fill-opacity:.58;stroke:#b5d7c1}
+.company-floor .zone-bg-external {fill:#edf5fd;fill-opacity:.7;stroke:#bad2e8}
+.company-floor .logistics-zone {fill:#e1effa;fill-opacity:.57;stroke:#c0d8ec}
+.company-floor .zone-title {font:650 21px system-ui,sans-serif}
+.company-floor .zone-title.inside,.company-floor .zone-chip.inside {fill:#39785c}
+.company-floor .zone-title.external,.company-floor .zone-chip.external {fill:#3a709a}
+.company-floor .zone-group-title {fill:#4a7191;font:600 12px system-ui,sans-serif;text-anchor:middle}
+.company-floor .flow-edge {fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;opacity:.34}
+.company-floor .flow-edge.inside-link {stroke:#5a9a7a}
+.company-floor .flow-edge.cross-link {stroke:#698d9c}
+.company-floor .flow-edge.sent {stroke:#a26742;stroke-width:3.4;stroke-dasharray:none;opacity:.86;filter:none}
+.company-floor .delivery-road {fill:none;stroke:#91afbd;stroke-width:24;stroke-linecap:round;stroke-linejoin:round;opacity:.20}
+.company-floor .station-model {color:var(--station-accent,#789aaf)}
+.company-floor .station-model.island-expanded {filter:drop-shadow(0 6px 6px #4c6f7b2c)}
+.company-floor .flow-node.inside {
+  --station-accent:#48886c;--station-stroke:#9dcbb0;--station-back:#f9fefb;--station-active:#e9f8ef
+}
+.company-floor .flow-node.external {
+  --station-accent:#437ea9;--station-stroke:#a5c9e6;--station-back:#f9fcff;--station-active:#e7f2fe
+}
 .company-floor .flow-node .node-card,
-.company-floor .flow-node.collapsed .node-card {fill:#fcfdff;stroke:#bacfdf;filter:none}
-.company-floor .flow-node.on-route .node-card {stroke:#c28e68}
-.company-floor .flow-node.done:not(.on-route) .node-card {stroke:#abd1c3}
-.company-floor .flow-node.working .node-card,
-.company-floor .flow-node.ready .node-card {fill:#edf8f4;stroke:var(--floor-mint)}
-.company-floor .flow-node.approval .node-card {fill:#fff5e8;stroke:var(--floor-amber)}
+.company-floor .flow-node.collapsed .node-card {fill:var(--station-back);stroke:var(--station-stroke);filter:none}
+.company-floor .flow-node.island-working .node-card,
+.company-floor .flow-node.ready .node-card {fill:var(--station-active);stroke:var(--station-accent)}
+.company-floor .flow-node.approval .node-card {stroke:var(--floor-amber)}
 .company-floor .flow-node:hover .node-card,
-.company-floor .flow-node:focus-visible .node-card {stroke:#955b37;stroke-width:2}
+.company-floor .flow-node:focus-visible .node-card {stroke:var(--station-accent);stroke-width:2.2}
 .company-floor .flow-node .node-name {fill:var(--floor-text);font-size:14px;font-weight:650}
 .company-floor .flow-node .node-number {fill:#597287;font-size:10px}
 .company-floor .flow-node .node-status {fill:var(--floor-muted);font-size:10px;text-anchor:start}
 .company-floor .station-status-dot {fill:#839bad}
 .company-floor .working .station-status-dot,
 .company-floor .ready .station-status-dot,
-.company-floor .done .station-status-dot {fill:var(--floor-mint)}
+.company-floor .done .station-status-dot {fill:var(--station-accent)}
 .company-floor .approval .station-status-dot {fill:var(--floor-amber)}
 .company-floor .flow-node .node-summary {fill:#526b80;font-size:10px;text-anchor:start}
 .company-floor .map-card-divider,
@@ -199,15 +213,13 @@ main:has(#company-view:not(.hidden)) > .page-heading {display:none}
 .company-floor .working .model-route {stroke-dasharray:5 4;animation:model-route 1s linear infinite}
 .company-floor .working .model-truck {animation:model-truck 2.45s ease-in-out infinite alternate}
 .company-floor .scene-paused .station-model * {animation-play-state:paused!important}
-.company-floor .route-underlay.delivery-road {stroke:#dbe5ed;stroke-width:35}
-.company-floor .road-center,.company-floor .road-center.sent {stroke:#a2856b;stroke-width:1.75;stroke-dasharray:6 6;filter:none}
 .company-floor .truck-out .model-truck {visibility:hidden}
-.company-floor .station-person {filter:drop-shadow(1px 2px 2px #3a526a21);animation:staff-idle 2.45s ease-in-out infinite alternate}
+.company-floor .station-person {filter:drop-shadow(1px 2px 2px #3a526a21);animation:staff-idle 2.45s var(--crew-delay,0ms) ease-in-out infinite alternate}
 .company-floor .figure-arm {transform-box:fill-box;transform-origin:left center}
-.company-floor .working .station-person {animation:staff-idle 1.15s ease-in-out infinite alternate}
-.company-floor .working .station-person.desk .figure-arm {animation:staff-desk .56s ease-in-out infinite alternate}
-.company-floor .working .station-person.point .figure-arm {animation:staff-point 1.35s ease-in-out infinite alternate}
-.company-floor .working .station-person.sort .figure-arm {animation:staff-sort 1.2s ease-in-out infinite alternate}
+.company-floor .working .station-person {animation:staff-idle 1.15s var(--crew-delay,0ms) ease-in-out infinite alternate}
+.company-floor .working .station-person.desk .figure-arm {animation:staff-desk .56s var(--crew-delay,0ms) ease-in-out infinite alternate}
+.company-floor .working .station-person.point .figure-arm {animation:staff-point 1.35s var(--crew-delay,0ms) ease-in-out infinite alternate}
+.company-floor .working .station-person.sort .figure-arm {animation:staff-sort 1.2s var(--crew-delay,0ms) ease-in-out infinite alternate}
 .company-floor .working .station-person.sort .figure-body {animation:staff-shift 1.2s ease-in-out infinite alternate}
 .company-floor .scene-paused .station-person {animation-play-state:paused!important}
 .company-floor .walking-courier {filter:drop-shadow(1px 2px 1.5px #344c6250)}
@@ -227,6 +239,9 @@ main:has(#company-view:not(.hidden)) > .page-heading {display:none}
 body.presenting #company-view .company-floor {flex:1;min-height:0}
 body.presenting .company-floor .floor-metrics > div {padding-top:7px;padding-bottom:8px}
 body.presenting .company-floor .map-step-toolbar {padding-top:5px;padding-bottom:5px}
+@media (max-width:760px) {
+  body:not(.presenting) .company-floor #process-map {min-width:1120px}
+}
 @media (max-width:620px) {
   #company-view .company-intro {padding:19px 0 12px}
   .floor-metrics > div {padding:9px 6px 11px}
