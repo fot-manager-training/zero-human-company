@@ -6,7 +6,7 @@ window.GameVisuals = (() => {
   const status = {waiting:'Ожидает входящие данные',ready:'Ваш ход',working:'Работает',approval:'Ждёт решения капитана',done:'Работа завершена'};
   const external = new Set([4,7,8]);
   const points = {1:[164,280],2:[435,280],3:[706,280],4:[1036,280],8:[1311,407],
-                  9:[164,585],5:[435,585],6:[706,585],7:[1036,585],0:[1311,718]};
+                  9:[164,585],5:[435,585],6:[706,585],7:[1036,599],0:[1311,718]};
   const board={width:1480,height:795},halfWidth=96,cardTop=-39,expandedBottom=107;
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   let selectedStep = null;
@@ -268,27 +268,28 @@ window.GameVisuals = (() => {
     const top=(id,dx=0)=>[points[id][0]+dx,points[id][1]+cardTop];
     const bottom=(id,dx=0)=>[points[id][0]+dx,points[id][1]+(expanded.has(id)?expandedBottom:39)];
     const key=connectionKey(from,to);
+    // Connect through the gaps between the expanded islands as well as their cards.
     const paths={
       '1-2':()=>[right(1),left(2)],
       '2-3':()=>[right(2),left(3)],
-      '3-5':()=>[bottom(3,-80),[626,426],[515,426],top(5,80)],
+      '3-5':()=>[left(3,27),[570,307],[570,601],right(5,16)],
       '5-6':()=>[right(5),left(6)],
-      '4-6':()=>[left(4,22),[867,302],[867,558],right(6,-27)],
-      '6-7':()=>[right(6),left(7)],
-      '6-8':()=>[right(6,29),[900,614],[900,449],[1160,449],[1160,431],left(8,24)],
-      '3-6':()=>[bottom(3,80),top(6,80)],
+      '4-6':()=>[left(4,22),[867,302],[867,562],right(6,-23)],
+      '6-7':()=>[right(6),left(7,-14)],
+      '6-8':()=>[right(6,29),[900,614],[900,412],left(8,5)],
+      '3-6':()=>[right(3,-16),[852,264],[852,577],right(6,-8)],
       '3-4':()=>[right(3),left(4)],
-      '3-7':()=>[right(3,27),[844,307],[844,540],[915,540],[915,568],left(7,-17)],
-      '3-8':()=>[top(3,72),[778,104],[1419,104],[1428,122],[1428,388],right(8,-19)],
+      '3-7':()=>[right(3,27),[836,307],[836,576],left(7,-23)],
+      '3-8':()=>[right(3,-23),[886,257],[886,397],left(8,-10)],
       '7-9':()=>[bottom(7,-70),[966,718],[236,718],bottom(9,72)],
       '8-9':()=>[right(8,22),[1446,429],[1446,766],[90,766],bottom(9,-74)],
-      '2-8':()=>[top(2,-74),[361,130],[420,115],[1454,115],[1454,406],right(8)],
+      '2-8':()=>[left(2,-15),[300,265],[300,18],[1454,18],[1454,407],right(8)],
       '0-8':()=>[top(0),bottom(8)]
     };
     const [x]=points[from], [target]=points[to];
     if(!paths[key])return rounded(x<target?[right(from),left(to)]:[left(from),right(to)]);
     const vertices=paths[key]();
-    return rounded(from<to?vertices:vertices.reverse(),key==='2-8'?19:12);
+    return rounded(from<to?vertices:vertices.reverse(),key==='2-8'?10:12);
   }
   function summary(a,o,truckOut) {
     return ({1:'Поздравить партнёров',2:o.quantity?`${o.quantity} шт. · резерв ${o.reserve}`:'Рассчитать тираж',

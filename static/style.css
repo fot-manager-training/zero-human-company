@@ -155,11 +155,11 @@ body.presenting .shell > main:has(#company-view:not(.hidden)) {max-width:none}
 .company-floor .zone-title {font:650 21px system-ui,sans-serif}
 .company-floor .zone-title.inside,.company-floor .zone-chip.inside {fill:#39785c}
 .company-floor .zone-title.external,.company-floor .zone-chip.external {fill:#3a709a}
-.company-floor .flow-edge {fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;opacity:.34}
+.company-floor .flow-edge {fill:none;stroke-width:2.6;stroke-linecap:butt;stroke-linejoin:round;stroke-dasharray:none;opacity:.34}
 .company-floor .flow-edge.inside-link {stroke:#5a9a7a}
 .company-floor .flow-edge.cross-link {stroke:#698d9c}
 .company-floor .flow-edge.sent {stroke:#a26742;stroke-width:3.4;stroke-dasharray:none;opacity:.86;filter:none}
-.company-floor .delivery-road {fill:none;stroke:#91afbd;stroke-width:24;stroke-linecap:round;stroke-linejoin:round;opacity:.20}
+.company-floor .delivery-road {fill:none;stroke:#91afbd;stroke-width:16;stroke-linecap:butt;stroke-linejoin:round;opacity:.20}
 .company-floor .station-model {color:var(--station-accent,#789aaf)}
 .company-floor .station-model.island-expanded {filter:drop-shadow(0 6px 6px #4c6f7b2c)}
 .company-floor .flow-node.inside {
