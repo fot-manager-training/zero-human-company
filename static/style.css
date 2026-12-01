@@ -100,3 +100,8 @@ body.cowork-active .gc-content-layout .gc-work-area{max-width:none;min-width:0}
 body.presenting .flow-scroll{background:#fff}
 
 .flow-node .node-name,.flow-node.collapsed .node-name,.flow-node.expanded .node-name{font-size:14px}.flow-node .node-status,.flow-node.collapsed .node-status{font-size:10px}.flow-node .node-summary{font-size:10px}.map-stage-heading,.map-edge-label .edge-label{font-size:11px}.finish-title{font-size:12px}.finish-detail{font-size:10px}
+.map-step-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:8px 0 12px;color:#436389;font-size:14px}
+.map-step-toolbar select{max-width:100%;padding:6px 9px;border:1px solid #d9e5f1;border-radius:8px;background:#fff;color:inherit;font:inherit}
+body.presenting .map-step-toolbar select{display:none}
+body.presenting #company-view{display:flex;flex-direction:column;height:calc(100dvh - 10px)}
+body.presenting #company-view .flow-scroll{height:auto;min-height:0;flex:1}

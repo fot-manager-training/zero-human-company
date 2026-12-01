@@ -22,25 +22,35 @@ class GameTests(unittest.TestCase):
         self.g.action({'action':'start'})
         for _ in range(8): self.advance()
         s = self.g.snapshot()
-        self.assertEqual(s['agents'][5]['status'], 'approval')
+        self.assertEqual(s['step'], 10)
+        self.assertEqual(s['agents'][2]['status'], 'approval')
         self.assertEqual(s['agents'][6]['status'], 'waiting')
         self.assertEqual(s['order']['quantity'], 110)
         self.assertEqual(s['order']['total'], 60000)
+        self.assertTrue(s['order']['marketing_approved'])
+        self.assertNotIn('paid', s['order'])
+        self.assertNotIn('number', s['order'])
         self.assertEqual(s['agents'][1]['output']['Исключено дублей'], 8)
         self.g.action({'action':'approve'})
         for _ in range(8): self.advance()
         s = self.g.snapshot()
         self.assertTrue(s['complete'])
+        self.assertEqual(s['order']['paid'], 60000)
+        self.assertEqual(len(s['order']['contracts']), 3)
         self.assertEqual(s['order']['accepted'], 110)
-        self.assertEqual(s['agents'][9]['output']['По столам'], {str(i):10 for i in range(1,11)})
+        self.assertEqual(s['order']['delivered'], 100)
         self.assertEqual(s['agents'][9]['output']['Остаток в резерве'], 10)
+
     def test_over_budget_cannot_approve(self):
         self.g.configure({'budget':10000, 'reserve':5})
         self.g.action({'action':'start'})
         for _ in range(8): self.advance()
         self.assertEqual(self.g.state['order']['quantity'],105)
-        with self.assertRaises(GameError): self.g.action({'action':'approve'})
+        self.assertEqual(self.g.state['step'], 10)
+        with self.assertRaisesRegex(GameError, 'превышает лимит'):
+            self.g.action({'action':'approve'})
         self.assertFalse(self.g.state['approval'])
+        self.assertNotIn('contracts', self.g.state['order'])
     def test_manual_mode_dependencies_and_idempotency(self):
         with self.assertRaises(GameError): self.g.message({'table_id':2,'text':'Начать'})
         self.g.action({'action':'start','auto':False})
@@ -54,7 +64,31 @@ class GameTests(unittest.TestCase):
         self.assertEqual(len(self.g.state['events']),count)
         self.advance()
         self.assertEqual(self.g.state['order']['quantity'],110)
-        self.assertEqual(self.g.state['agents'][3]['status'],'ready')
+        self.assertEqual(self.g.state['agents'][2]['status'],'ready')
+    def test_manual_game_waits_for_all_three_quotes_and_reuses_role_requests(self):
+        self.g.action({'action':'start', 'auto':False})
+        self.advance()
+        for table in (2, 3, 5, 6, 4, 7):
+            self.g.message({'table_id':table, 'text':'Подготовить результат'})
+            self.advance()
+        self.assertEqual(self.g.state['step'], 6)
+        self.assertEqual(self.g.state['finished'], [4, 7])
+        self.assertEqual(self.g.state['agents'][7]['status'], 'ready')
+        with self.assertRaises(GameError):
+            self.g.message({'table_id':5, 'text':'Подтвердить преждевременно'})
+        with self.assertRaises(GameError):
+            self.g.action({'action':'approve'})
+        self.g.message({'table_id':8, 'text':'Подготовить КП логистики'})
+        for _ in range(5): self.advance()
+        self.assertEqual(self.g.state['step'], 10)
+        self.g.action({'action':'approve'})
+        for _ in range(5): self.advance()
+        for table in (9, 10):
+            self.g.message({'table_id':table, 'text':'Подготовить результат'})
+            self.advance()
+        self.assertTrue(self.g.state['complete'])
+        self.assertEqual([m['table'] for m in self.g.state['messages']], [1,2,3,5,6,4,7,8,9,10])
+
     def test_pause_and_restart_preserve_order(self):
         self.g.action({'action':'start'})
         self.g.tick()
@@ -87,14 +121,18 @@ class GameTests(unittest.TestCase):
         for _ in range(15): self.advance()
         state = self.g.snapshot()
         self.assertTrue(state['complete'])
-        transfers = [e['data'] for e in state['events'] if e['kind'] == 'transfer']
-        self.assertEqual(len(transfers), 12)
-        self.assertEqual({t['to'] for t in transfers if t['from'] == 1}, {2, 4})
-        self.assertEqual({t['from'] for t in transfers if t['to'] == 6}, {2, 3, 5})
-        self.assertIn('110', next(t['text'] for t in transfers if t['from'] == 2))
-        self.assertEqual(transfers[-1]['to'], 0)
-        self.assertTrue(any(e['kind'] == 'human' and e.get('data', {}) and e['data'].get('synthetic') for e in state['events']))
-        self.assertEqual(len([e for e in state['events'] if e['kind']=='dialogue']), 10)
+        transfers = [e for e in state['events'] if e['kind'] == 'transfer']
+        self.assertEqual(
+            [(e['step'], e['data']['from'], e['data']['to']) for e in transfers],
+            [(1,1,2), (2,2,3), (3,3,5), (4,5,6), (5,6,4), (5,6,7), (5,6,8),
+             (6,4,6), (6,7,6), (6,8,6), (7,6,5), (8,5,6), (9,6,3),
+             (10,3,4), (10,3,7), (10,3,8), (11,6,7), (12,7,9), (13,9,10),
+             (14,10,2), (14,10,0)])
+        self.assertIn('110', transfers[1]['text'])
+        self.assertIn('Отчёт о доставке', transfers[-1]['text'])
+        approvals = [e for e in state['events'] if e['kind']=='human' and e['data'].get('synthetic')]
+        self.assertEqual([(e['step'], e['table']) for e in approvals], [(10,3)])
+        self.assertEqual(len([e for e in state['events'] if e['kind']=='dialogue']), 16)
 
     def test_live_speed_scales_remaining_time_and_preserves_pause(self):
         with patch('server.time.time', return_value=100):

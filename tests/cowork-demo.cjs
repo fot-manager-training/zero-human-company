@@ -20,7 +20,7 @@ const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8002/zero-human-company/
  if(await page.evaluate(()=>window.scrollY!==0||document.documentElement.scrollHeight>innerHeight+1))throw Error('Workspace scrolled');
  const finalComposer=await page.locator('.gc-composer-wrap').boundingBox();
  if(Math.abs(initialComposer.y-finalComposer.y)>1)throw Error('Composer moved during conversation');
- if(s.messages.map(m=>m.table).join(',')!=='1,2,4,3,5,6,7,8,9,10')throw Error('Wrong table demo sequence');
+ if(s.messages.map(m=>m.table).join(',')!=='1,2,3,5,6,4,7,8,9,10')throw Error('Wrong table demo sequence');
  if(!s.events.some(e=>e.kind==='human'&&e.data?.synthetic))throw Error('Human review was not represented');
  if(await page.locator('#gc-message').getAttribute('readonly')!==null)throw Error('Manual input was not restored');
  if(errors.length)throw Error(errors.join('\n'));

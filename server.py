@@ -10,24 +10,15 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from scenario import transfers, WORK_NOTES
+from scenario import (
+    APPROVAL_REQUEST, APPROVAL_STEP, APPROVAL_TABLE, COMPLETE_MESSAGE, DEFAULT_BRIEF,
+    LAST_STEP, ROLES, STEPS, process, transfers,
+)
 from business_data import sources, partners
 
 ROOT = Path(__file__).parent
-ROLES = [
-    ('Гендиректор', 'Поручение и запуск', 'brief'),
-    ('Партнёрский отдел', 'Получатели и тираж', 'partners'),
-    ('Финансы', 'Бюджет и стоимость', 'finance'),
-    ('Дизайн', 'Макет подарка', 'design'),
-    ('Бренд-контроль', 'Проверка макета', 'brand'),
-    ('Закупки', 'Заказ поставщику', 'purchase'),
-    ('Производитель', 'Выпуск и упаковка', 'production'),
-    ('Логистика', 'Доставка на площадку', 'logistics'),
-    ('Приёмка', 'Проверка партии', 'acceptance'),
-    ('Выдача подарков', 'Распределение по столам', 'gifts'),
-]
-DEFAULT_BRIEF = 'Подготовить новогодние шары с логотипом для партнёров компании к мероприятию 10 декабря. Количество рассчитать по списку.'
-DEPENDENCIES = {1: [], 2: [1], 3: [2], 4: [1], 5: [4], 6: [2, 3, 5], 7: [6], 8: [7], 9: [8], 10: [9]}
+SCENARIO_VERSION = 2
+
 
 class GameError(Exception):
     pass
@@ -38,16 +29,23 @@ class Game:
         self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.execute('CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
         row = self.db.execute('SELECT data FROM snapshot WHERE id=1').fetchone()
-        self.state = json.loads(row[0]) if row else self.fresh()
+        saved = json.loads(row[0]) if row else None
+        if saved and saved.get('scenario_version') != SCENARIO_VERSION:
+            # Preserve the old run under a separate ID because its completed actions
+            # cannot be replayed as approvals or deliveries in the new scenario.
+            self.db.execute('INSERT OR IGNORE INTO snapshot VALUES (0, ?)', (row[0],))
+            saved = None
+        self.state = saved or self.fresh()
         # Live timers do not survive a restart. Resume explicitly from the UI.
-        if row and self.state['running']:
+        if self.state['running']:
             self.state['running'] = False
             self.event('system', 'Сервер перезапущен. Нажмите «Продолжить», чтобы возобновить цепочку.')
         self.save()
 
     @staticmethod
     def fresh():
-        return {'id': uuid.uuid4().hex[:8], 'revision': 0, 'running': False, 'started': False,
+        return {'scenario_version': SCENARIO_VERSION, 'step': 1, 'steps': process(), 'finished': [],
+                'approval_table': APPROVAL_TABLE, 'id': uuid.uuid4().hex[:8], 'revision': 0, 'running': False, 'started': False,
                 'complete': False, 'auto': True, 'approval': False, 'config': {'reserve': 10, 'budget': 80000, 'design': 'A', 'speed': 1, 'auto_approve': False},
                 'order': {}, 'agents': [{'id': i, 'name': r[0], 'task': r[1], 'key': r[2], 'status': 'waiting', 'output': None,
                 'instruction': f'Ты — агент роли «{r[0]}». {r[1]}. Используй демо-бриф и передай структурированный результат следующей роли.'}
@@ -59,7 +57,7 @@ class Game:
         self.db.commit()
 
     def event(self, kind, text, table=None, data=None):
-        self.state['events'].append({'id': len(self.state['events']) + 1, 'time': time.time(), 'kind': kind, 'text': text, 'table': table, 'data': data})
+        self.state['events'].append({'id': len(self.state['events']) + 1, 'time': time.time(), 'kind': kind, 'step': self.state['step'] if self.state['started'] else None, 'text': text, 'table': table, 'data': data})
 
     def snapshot(self):
         with self.lock:
@@ -87,7 +85,7 @@ class Game:
             self.save()
 
     def ready(self, i):
-        return all(self.state['agents'][n-1]['status'] == 'done' for n in DEPENDENCIES[i])
+        return i in STEPS[self.state['step'] - 1][1] and i not in self.state['finished']
 
     def message(self, payload):
         with self.lock:
@@ -102,11 +100,11 @@ class Game:
             if not self.state['started'] and table != 1: raise GameError('Сначала запустите поручение со стола 1')
             a = self.state['agents'][table-1]
             if self.state['complete']: raise GameError('Игра завершена. Создайте новую игру.')
-            if self.state['started'] and (a['status'] == 'done' or not self.ready(table)): raise GameError('Стол ожидает входящие данные или уже завершил работу')
+            if self.state['started'] and (a.get('requested') or not self.ready(table)): raise GameError('Стол ожидает входящие данные или уже завершил работу')
             if not self.state['started']:
                 self.state['started'] = True
                 self.state['running'] = True
-                self.state['order'] = {'brief': text, 'gift': 'Новогодний шар с логотипом', 'deadline': '10 декабря 2026', 'address': 'Демо-площадка акселератора, зал «Орбита»'}
+                self.state['order'] = {'brief': text, 'gift': 'Новогодний шар с логотипом', 'deadline': '10 декабря 2026', 'address': 'Адреса партнёров из демо-реестра'}
                 self.event('system', 'Заказ принят. Гендиректор запускает компанию.', 1)
             self.state['messages'].append({'table': table, 'text': text, 'time': time.time(), 'source': payload.get('source', 'terminal')})
             a['requested'] = True
@@ -145,85 +143,131 @@ class Game:
                     if self.state.get('approval_due') is not None: self.state['approval_due'] += elapsed
                 self.state['running'] = True
             elif name == 'approve':
-                if self.state['agents'][5]['status'] != 'approval': raise GameError('Согласование пока не требуется')
-                if self.state['order']['total'] > self.state['config']['budget']: raise GameError('Смета превышает лимит. Начните новую игру с достаточным бюджетом.')
-                self.state['approval'] = True
-                self.event('human', ('Демо-ведущий автоматически согласовал закупку.' if payload.get('synthetic') else 'Ведущий согласовал закупку.') + ' Заказ передан поставщику.', 6, {'synthetic': bool(payload.get('synthetic'))})
-                self.event('dialogue', WORK_NOTES[6], 6)
-                self.state['agents'][5]['status'] = 'working'
-                self.state['agents'][5]['due'] = time.time() + 3 / self.state['config']['speed']
+                self.approve(bool(payload.get('synthetic')), time.time())
             else: raise GameError('Неизвестное действие')
             self.save()
 
-    def output(self, i):
+    def start_task(self, table, now):
+        agent = self.state['agents'][table - 1]
+        note = STEPS[self.state['step'] - 1][1][table][0]
+        agent.update(status='working', due=now + 3 / self.state['config']['speed'])
+        self.event('agent', 'В работе: ' + self.state['steps'][self.state['step'] - 1]['title'].lower(), table)
+        self.event('dialogue', note, table)
+
+    def approve(self, synthetic, now):
+        if self.state['agents'][APPROVAL_TABLE - 1]['status'] != 'approval':
+            raise GameError('Согласование пока не требуется')
+        if self.state['order']['total'] > self.state['config']['budget']:
+            raise GameError('Смета превышает лимит. Начните новую игру с достаточным бюджетом.')
+        self.state['approval'] = True
+        self.state.pop('approval_due', None)
+        text = 'Демо-капитан подтвердил оплату и договоры.' if synthetic else 'Капитан подтвердил оплату и договоры.'
+        self.event('human', text, APPROVAL_TABLE, {'from': 0, 'to': APPROVAL_TABLE, 'synthetic': synthetic})
+        self.start_task(APPROVAL_TABLE, self.state.get('paused_at') or now)
+
+    def output(self, step, table):
         o, c = self.state['order'], self.state['config']
-        if i == 1:
-            return {'Подарок': o['gift'], 'Получатели': 'Партнёры компании · демо-список', 'Срок': o['deadline'], 'Количество': 'Рассчитать по списку', 'Источник пропусков': 'Синтетический демо-бриф'}
-        if i == 2:
-            # Synthetic list contains 108 records and eight duplicated IDs.
+        if step == 1:
+            return {'Подарок': o['gift'], 'Получатели': 'Партнёры компании', 'Срок доставки': o['deadline']}
+        if step == 2:
             records = [r['recipient_id'] for r in partners() if r['selected']]
-            base = len(set(records)); reserve = math.ceil(base*c['reserve']/100)
-            o.update(base=base, reserve=reserve, quantity=base+reserve)
+            base = len(set(records))
+            reserve = math.ceil(base * c['reserve'] / 100)
+            o.update(base=base, reserve=reserve, quantity=base + reserve)
             return {'Записей': len(records), 'Исключено дублей': len(records)-base, 'Получателей': base, 'Резерв': reserve, 'Тираж': o['quantity']}
-        if i == 3:
+        if step == 3:
+            return {'Тираж': o['quantity'], 'Свободный лимит, ₽': c['budget']}
+        if step == 4:
+            return {'Заявка': 'Дизайн, производство и доставка', 'Тираж': o['quantity'], 'Лимит заявки, ₽': c['budget']}
+        if step == 5:
+            return {'Запросов КП отправлено': 3}
+        if step == 6:
             price = sources()['price']
-            total = o['quantity'] * (price['ball']+price['pack']) + price['delivery']
-            o.update(total=total, unit_price=round(total/o['quantity'], 2))
-            return {'Шар, ₽/шт': 420, 'Упаковка, ₽/шт': 80, 'Доставка, ₽': 5000, 'Всего, ₽': total, 'За единицу, ₽': o['unit_price'], 'Лимит, ₽': c['budget'], 'В лимите': total <= c['budget']}
-        if i == 4:
-            o.update(design=c['design'], version='v1.0', color={'A':'Изумрудный', 'B':'Синий', 'C':'Бордовый'}[c['design']])
-            return {'Макет': c['design'], 'Версия': o['version'], 'Цвет': o['color'], 'Логотип': 'Демо-монограмма ZH · по центру', 'Источник': 'Синтетический бренд-набор'}
-        if i == 5:
-            o['brand_approved'] = True
-            return {'Версия': o['version'], 'Логотип': 'Официальный в демо-наборе', 'Пропорции': 'Сохранены', 'Цвет и читаемость': 'Соответствуют', 'Вердикт': 'Готово к заказу'}
-        if i == 6:
+            if table == 4:
+                color = next(d['color'] for d in sources()['designs'] if d['id'] == c['design'])
+                o.update(design=c['design'], version='v1.0', color=color, design_cost=0)
+                return {'Макет': o['design'], 'Версия': o['version'], 'Цвет': color, 'Дизайн': 'Включён в комплект'}
+            if table == 7:
+                o['production_cost'] = o['quantity'] * (price['ball'] + price['pack'])
+                return {'КП на производство, ₽': o['production_cost'], 'Тираж по КП': o['quantity']}
+            o['delivery_cost'] = price['delivery']
+            return {'КП на доставку, ₽': o['delivery_cost'], 'Компаний': o['base']}
+        if step == 7:
+            return {'КП собрано': 3, 'Макет на согласовании': f'{o["design"]} · {o["version"]}'}
+        if step == 8:
+            o['marketing_approved'] = True
+            return {'Маркетинг утвердил': f'{o["design"]} · {o["version"]}'}
+        if step == 9:
+            o['total'] = o['design_cost'] + o['production_cost'] + o['delivery_cost']
+            return {'Пакет финансов': 'Три КП и утверждённый макет', 'Полная смета, ₽': o['total']}
+        if step == 10:
+            o.update(paid=o['total'], contracts={'Дизайн-студия': 'Оформлен', 'Производство': 'Оформлен', 'Логистика': 'Оформлен'})
+            return {'Договоров оформлено': len(o['contracts']), 'Оплачено, ₽': o['paid']}
+        if step == 11:
             o['number'] = 'ZH-' + self.state['id'].upper()
-            return {'Заказ': o['number'], 'Тираж': o['quantity'], 'Сумма, ₽': o['total'], 'Макет': o['version'], 'Адрес': o['address'], 'Согласование': 'Ведущим'}
-        if i == 7:
-            o['boxes'] = math.ceil(o['quantity']/20)
-            return {'Статус': 'Изготовлено и упаковано', 'Тираж': o['quantity'], 'Коробок': o['boxes'], 'Отгрузка': '9 декабря 2026 · 10:00', 'Источник': 'Подготовленное демо-подтверждение'}
-        if i == 8:
-            return {'Маршрут': 'Производитель → площадка акселератора', 'Адрес': o['address'], 'Коробок': o['boxes'], 'Прибытие': '10 декабря 2026 · 09:00', 'Статус': 'Прибыло', 'Источник': 'Синтетический маршрут'}
-        if i == 9:
+            return {'Заказ': o['number'], 'Тираж заказа': o['quantity'], 'Макет для печати': o['version']}
+        if step == 12:
+            o['boxes'] = math.ceil(o['quantity'] / 20)
+            return {'Изготовлено': o['quantity'], 'Коробок': o['boxes'], 'Партия передана': 'Клиентскому сервису'}
+        if step == 13:
             o['accepted'] = o['quantity']
-            return {'Заказано': o['quantity'], 'Принято': o['accepted'], 'Упаковка': 'Без повреждений', 'Макет': 'Соответствует v1.0', 'Расхождения': 0, 'Источник': 'Эталонный демо-акт'}
-        o['distributed'] = o['base']
-        return {'По столам': {str(n): 10 for n in range(1, 11)}, 'К выдаче': o['base'], 'Остаток в резерве': o['accepted']-o['base'], 'Статус': 'Готово к вручению'}
+            return {'Принято': o['accepted'], 'Коробок': o['boxes'], 'Передано логистике': 'Партия, реестр партнёров и договор'}
+        o['delivered'] = o['base']
+        return {'Партнёров получили подарки': o['delivered'], 'Остаток в резерве': o['accepted'] - o['delivered'],
+                'Недоставленных отправлений': 0, 'Итоговый отчёт': 'Доставка подтверждена'}
 
     def tick(self, now=None):
         now = time.time() if now is None else now
         with self.lock:
-            if not self.state['running'] or self.state['complete']: return
+            s = self.state
+            if not s['running'] or s['complete']:
+                return
             changed = False
-            for a in self.state['agents']:
-                if a['status'] == 'working' and a.get('due', float('inf')) <= now:
-                    a['output'] = self.output(a['id']); a['status'] = 'done'
-                    self.event('result', 'Результат готов: ' + a['task'].lower(), a['id'], a['output'])
-                    for transfer in transfers(a['id'], self.state['order']):
-                        self.event('transfer', transfer['text'], a['id'], transfer)
-                    changed = True
-            for a in self.state['agents']:
-                if a['status'] in ('waiting', 'ready') and self.ready(a['id']):
-                    if a['status'] == 'waiting':
-                        a['status'] = 'ready'; changed = True
-                    if self.state['auto'] or a.get('requested'):
-                        if a['id'] == 6 and not self.state['approval']:
-                            a['status'] = 'approval'
-                            self.state['approval_due'] = now + 3 / self.state['config']['speed']
-                            self.event('human', 'Закупки → ведущему: тираж, смета и макет готовы. Разрешаете разместить заказ?', 6)
-                        else:
-                            a['status'] = 'working'
-                            a['due'] = now + 3 / self.state['config']['speed']
-                            self.event('agent', 'Агент работает: ' + a['task'].lower(), a['id'])
-                            self.event('dialogue', WORK_NOTES[a['id']], a['id'])
-                        changed = True
-            if self.state['agents'][5]['status'] == 'approval' and self.state['config'].get('auto_approve') and now >= self.state.get('approval_due', now + 1) and self.state['order']['total'] <= self.state['config']['budget']:
-                self.action({'action': 'approve', 'synthetic': True})
+            step = s['step']
+            title, tasks = STEPS[step - 1]
+            for table in tasks:
+                agent = s['agents'][table - 1]
+                if agent['status'] != 'working' or agent['due'] > now:
+                    continue
+                result = self.output(step, table)
+                agent['output'] = {**(agent['output'] or {}), **result}
+                agent['status'] = 'done' if LAST_STEP[table] == step else 'waiting'
+                agent.pop('due')
+                s['finished'].append(table)
+                self.event('result', 'Результат готов: ' + title.lower(), table, result)
+                for transfer in transfers(step, table, s['order'], s['config']['budget']):
+                    self.event('transfer', transfer['text'], table, transfer)
                 changed = True
-            if all(a['status'] == 'done' for a in self.state['agents']):
-                self.state.update(complete=True, running=False)
-                self.event('complete', 'Готово к вручению! 100 подарков распределены по 10 столам, резерв сохранён.')
-            if changed: self.save()
+            if len(s['finished']) == len(tasks):
+                if step == len(STEPS):
+                    s.update(complete=True, running=False)
+                    self.event('complete', COMPLETE_MESSAGE)
+                    self.save()
+                    return
+                step += 1
+                s.update(step=step, finished=[])
+                tasks = STEPS[step - 1][1]
+            for table in tasks:
+                agent = s['agents'][table - 1]
+                if table in s['finished'] or agent['status'] not in ('waiting', 'ready'):
+                    continue
+                if agent['status'] == 'waiting':
+                    agent['status'] = 'ready'
+                    changed = True
+                if s['auto'] or agent.get('requested'):
+                    if step == APPROVAL_STEP and not s['approval']:
+                        agent['status'] = 'approval'
+                        s['approval_due'] = now + 3 / s['config']['speed']
+                        self.event('human', APPROVAL_REQUEST, table, {'from': table, 'to': 0})
+                    else:
+                        self.start_task(table, now)
+                    changed = True
+            if (s['agents'][APPROVAL_TABLE - 1]['status'] == 'approval' and s['config']['auto_approve']
+                    and now >= s['approval_due'] and s['order']['total'] <= s['config']['budget']):
+                self.approve(True, now)
+                changed = True
+            if changed:
+                self.save()
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_): pass

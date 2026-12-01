@@ -27,18 +27,22 @@ const base = process.env.GAME_TEST_URL || 'http://127.0.0.1:8002/zero-human-comp
     await page.waitForFunction(()=>document.querySelectorAll('.flow-node.done').length===10,null,{timeout:15000});
     const s=await getState();
     if(s.order.quantity!==110||s.order.total!==60000||!s.config.auto_approve)throw Error('Wrong synthetic result');
-    if(s.events.filter(e=>e.kind==='transfer').length!==12)throw Error('Missing transfers');
-    if(await page.locator('.flow-edge.sent').count()!==12)throw Error('Map does not match messages');
+    if(s.events.filter(e=>e.kind==='transfer').length!==21)throw Error('Missing transfers');
+    for(const step of s.steps){
+      await page.selectOption('#map-step',String(step.number));
+      if(await page.locator('.flow-edge.sent').count()!==step.routes.length)throw Error('Map does not match step '+step.number);
+    }
+    await page.selectOption('#map-step','');
     await page.screenshot({path:'/tmp/zh-simulation-map.png',fullPage:true});
     await page.click('.tab[data-view="conversation"]');
-    if(await page.locator('#conversation-list .transfer').count()!==12)throw Error('Wrong transcript');
+    if(await page.locator('#conversation-list .transfer').count()!==21)throw Error('Wrong transcript');
     await page.selectOption('#conversation-filter','3');
-    if(await page.locator('#conversation-list .transfer').count()!==2)throw Error('Wrong filtered transcript');
+    if(await page.locator('#conversation-list .transfer').count()!==6)throw Error('Wrong filtered transcript');
     await page.screenshot({path:'/tmp/zh-simulation-conversation.png',fullPage:true});
     await page.click('.tab[data-view="architecture"]');
     await page.waitForFunction(()=>document.querySelector('.architecture-image').naturalWidth>0);
     await page.screenshot({path:'/tmp/zh-simulation-architecture.png',fullPage:true});
     if(errors.length)throw Error(errors.join('\n'));
-    console.log('PASS: one-click autopilot, live speed 16, pause, 12 map handoffs, dialogue filter, architecture diagrams');
+    console.log('PASS: one-click autopilot, live speed 16, pause, 21 handoffs across 14 steps, dialogue filter, architecture diagrams');
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -1,21 +1,22 @@
 // Loaded only in the GitHub Pages build. The server version uses the HTTP API.
 (() => {
   const data = window.ZH_DEMO_DATA;
-  const key = 'zh-company-browser-demo-v3';
+  const key = 'zh-company-browser-demo-v4';
   const copy = value => JSON.parse(JSON.stringify(value));
   const fresh = () => ({ ...copy(data.template), id: crypto.randomUUID().slice(0, 8) });
   let game;
   try { game = JSON.parse(localStorage.getItem(key)); } catch {}
-  if (!game || !game.agents || game.agents.length !== 10) game = fresh();
+  if (!game || game.scenario_version !== data.template.scenario_version) game = fresh();
   // Resume explicitly after reloading, matching the server's restart semantics.
   game.running = false;
-  const deps = [[], [1], [2], [1], [4], [2, 3, 5], [6], [7], [8], [9]];
-  const ready = id => deps[id - 1].every(n => game.agents[n - 1].status === 'done');
+  const currentStep = () => game.steps[game.step - 1];
+  const approvalAgent = () => game.agents[game.approval_table - 1];
+  const ready = id => currentStep().tables.includes(id) && !game.finished.includes(id);
   const save = () => {
     game.revision++;
     try { localStorage.setItem(key, JSON.stringify(game)); } catch {}
   };
-  const event = (kind, text, table = null, result = null) => game.events.push({ id: game.events.length + 1, time: Date.now() / 1000, kind, text, table, data: result });
+  const event = (kind, text, table = null, result = null) => game.events.push({ id: game.events.length + 1, time: Date.now() / 1000, kind, step: game.started ? game.step : null, text, table, data: result });
   const ensure = (condition, text) => { if (!condition) throw Error(text); };
   function message(payload) {
     const id = payload.table_id, text = payload.text;
@@ -27,9 +28,9 @@
     if (!game.started) {
       ensure(id === 1, 'Сначала отправьте поручение со стола 1');
       game.started = true; game.running = true;
-      game.order = { brief: text.trim(), gift: 'Новогодний шар с логотипом', deadline: '10 декабря 2026', address: 'Демо-площадка акселератора, зал «Орбита»' };
+      game.order = { brief: text.trim(), gift: 'Новогодний шар с логотипом', deadline: '10 декабря 2026', address: 'Адреса партнёров из демо-реестра' };
       event('system', 'Заказ принят. Гендиректор запускает компанию.', 1);
-    } else ensure(agent.status !== 'done' && ready(id), 'Стол ожидает входящие данные или уже завершил работу');
+    } else ensure(!agent.requested && ready(id), 'Стол ожидает входящие данные или уже завершил работу');
     agent.requested = true;
     game.messages.push({ table: id, text: text.trim(), time: Date.now() / 1000, source: 'terminal' });
     event('message', text.trim(), id);
@@ -38,64 +39,85 @@
     if (payload.request_id) game.receipts[payload.request_id] = response;
     save(); return response;
   }
-  function output(id) {
-    const variant = data.variants[String(game.config.reserve) + game.config.design];
-    const result = copy(variant.outputs[id - 1]);
-    const order = copy(variant.orders[id - 1]);
-    game.order = { ...game.order, ...order, brief: game.order.brief };
-    if (id >= 6) game.order.number = 'ZH-' + game.id.toUpperCase();
-    if (id === 3) { result['Лимит, ₽'] = game.config.budget; result['В лимите'] = game.order.total <= game.config.budget; }
-    if (id === 6) result['Заказ'] = game.order.number;
-    return result;
+  function task(step, table) {
+    return data.variants[String(game.config.reserve) + game.config.design][step - 1][table];
+  }
+  function startTask(agent, now) {
+    agent.status = 'working';
+    agent.due = now + 3 / game.config.speed;
+    event('agent', 'В работе: ' + currentStep().title.toLowerCase(), agent.id);
+    event('dialogue', task(game.step, agent.id).note, agent.id);
+  }
+  function finishTask(agent) {
+    const {output, changes, messages} = copy(task(game.step, agent.id));
+    Object.assign(game.order, changes);
+    if (game.step === 3) output['Свободный лимит, ₽'] = game.config.budget;
+    if (game.step === 4) output['Лимит заявки, ₽'] = game.config.budget;
+    if (game.step === 11) output['Заказ'] = game.order.number = 'ZH-' + game.id.toUpperCase();
+    agent.output = {...agent.output, ...output};
+    agent.status = data.last_step[agent.id] === game.step ? 'done' : 'waiting';
+    delete agent.due;
+    game.finished.push(agent.id);
+    event('result', 'Результат готов: ' + currentStep().title.toLowerCase(), agent.id, output);
+    for (const transfer of messages) {
+      transfer.text = transfer.text.replace('{budget}', game.config.budget).replace(/ZH-[A-Z0-9]+/g, () => game.order.number);
+      event('transfer', transfer.text, agent.id, transfer);
+    }
   }
   function tick() {
     if (!game.running || game.complete) return;
     const now = Date.now() / 1000;
     let changed = false;
-    for (const a of game.agents) {
-      if (a.status === 'working' && a.due <= now) {
-        a.output = output(a.id); a.status = 'done';
-        event('result', 'Результат готов: ' + a.task.toLowerCase(), a.id, a.output);
-        const variant = data.variants[String(game.config.reserve) + game.config.design];
-        for (const original of variant.conversations[a.id - 1]) {
-          const transfer = copy(original);
-          transfer.text = transfer.text.replace(/ZH-[A-Z0-9]+/g, 'ZH-' + game.id.toUpperCase());
-          event('transfer', transfer.text, a.id, transfer);
-        }
+    for (const id of currentStep().tables) {
+      const agent = game.agents[id - 1];
+      if (agent.status === 'working' && agent.due <= now) {
+        finishTask(agent);
         changed = true;
       }
     }
-    for (const a of game.agents) {
-      if (['waiting', 'ready'].includes(a.status) && ready(a.id)) {
-        if (a.status === 'waiting') { a.status = 'ready'; changed = true; }
-        if (game.auto || a.requested) {
-          if (a.id === 6 && !game.approval) {
-            a.status = 'approval'; game.approval_due = now + 3 / game.config.speed;
-            event('human', 'Закупки → ведущему: тираж, смета и макет готовы. Разрешаете разместить заказ?', 6);
-          } else {
-            a.status = 'working'; a.due = now + 3 / game.config.speed;
-            event('agent', 'Агент работает: ' + a.task.toLowerCase(), a.id);
-            event('dialogue', data.work_notes[a.id], a.id);
-          }
-          changed = true;
-        }
+    if (game.finished.length === currentStep().tables.length) {
+      if (game.step === game.steps.length) {
+        game.complete = true;
+        game.running = false;
+        event('complete', data.complete_message);
+        save();
+        return;
       }
+      game.step++;
+      game.finished = [];
     }
-    if (game.agents[5].status === 'approval' && game.config.auto_approve && now >= game.approval_due && game.order.total <= game.config.budget) {
-      approve(true); changed = true;
+    for (const id of currentStep().tables) {
+      const agent = game.agents[id - 1];
+      if (game.finished.includes(id) || !['waiting', 'ready'].includes(agent.status)) continue;
+      if (agent.status === 'waiting') {
+        agent.status = 'ready';
+        changed = true;
+      }
+      if (!game.auto && !agent.requested) continue;
+      if (game.step === data.approval_step && !game.approval) {
+        agent.status = 'approval';
+        game.approval_due = now + 3 / game.config.speed;
+        event('human', data.approval_request, id, {from: id, to: 0});
+      } else {
+        startTask(agent, now);
+      }
+      changed = true;
     }
-    if (game.agents.every(a => a.status === 'done')) {
-      game.complete = true; game.running = false;
-      event('complete', 'Готово к вручению! 100 подарков распределены по 10 столам, резерв сохранён.');
+    if (approvalAgent().status === 'approval' && game.config.auto_approve && now >= game.approval_due && game.order.total <= game.config.budget) {
+      approve(true, now);
+      changed = true;
     }
     if (changed) save();
   }
-  function approve(synthetic = false) {
-    ensure(game.agents[5].status === 'approval', 'Согласование пока не требуется');
+  function approve(synthetic = false, now = Date.now() / 1000) {
+    const agent = approvalAgent();
+    ensure(agent.status === 'approval', 'Согласование пока не требуется');
     ensure(game.order.total <= game.config.budget, 'Смета превышает лимит. Создайте новую игру.');
-    event('dialogue', data.work_notes[6], 6);
-    game.approval = true; game.agents[5].status = 'working'; game.agents[5].due = Date.now() / 1000 + 3 / game.config.speed;
-    event('human', (synthetic ? 'Демо-ведущий автоматически согласовал закупку.' : 'Ведущий согласовал закупку.') + ' Заказ передан поставщику.', 6, {synthetic});
+    game.approval = true;
+    delete game.approval_due;
+    const text = synthetic ? 'Демо-капитан подтвердил оплату и договоры.' : 'Капитан подтвердил оплату и договоры.';
+    event('human', text, agent.id, {from: 0, to: agent.id, synthetic});
+    startTask(agent, game.paused_at || now);
   }
   window.gameTransport = async (path, options = {}) => {
     try {

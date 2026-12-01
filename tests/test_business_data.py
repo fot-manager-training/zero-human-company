@@ -12,8 +12,11 @@ class BusinessDataTests(unittest.TestCase):
         self.assertTrue(all(r['consent'] for r in selected))
         game = Game(':memory:')
         try:
-            game.output(2)
-            game.output(3)
+            game.output(2, 2)
+            game.output(6, 4)
+            game.output(6, 7)
+            game.output(6, 8)
+            game.output(9, 6)
             self.assertEqual(game.state['order']['quantity'], 110)
             self.assertEqual(game.state['order']['total'], 60000)
         finally:

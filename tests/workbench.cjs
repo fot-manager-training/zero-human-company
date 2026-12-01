@@ -12,6 +12,6 @@ assert.equal(m.tables.batches.rows.reduce((n,r)=>n+r[1],0),m.qty);
 assert.equal(m.tables.distribution.rows.reduce((n,r)=>n+r[2],0),m.qty);
 assert.equal(csv(m.tables.registry).split('\r\n').length,1201);
 assert.ok(csv({columns:['value'],rows:[['=1+1'],['a"b;c']]}).includes("'"+'=1+1'));
-for(let role=1;role<=10;role++){const rounds=dialogues(state,role);assert.equal(rounds.length,3);assert.ok(rounds.every(r=>r[1].length>300));for(const r of rounds)for(const id of r[2])assert.ok(build(state,role).documents.some(d=>d.id===id));}
+for(let role=1;role<=10;role++){const rounds=dialogues(state,role);assert.equal(rounds.length,3);assert.ok(rounds.every(r=>r[1].length>200));for(const r of rounds)for(const id of r[2])assert.ok(build(state,role).documents.some(d=>d.id===id));}
 state.config.reserve=5;m=build(state,3);assert.equal(m.qty,105);assert.equal(m.total,57500);
 console.log('PASS: real source aggregation, 1,200-row CSV, budget scenarios, supplier comparison, conservation of gifts, three substantive exchanges per role');

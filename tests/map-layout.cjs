@@ -5,8 +5,8 @@ const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8015/zero-human-company/
  const result=await page.evaluate(async()=>{
   const seed=await api('/api/state'),problems=[];
   const overlaps=(a,b)=>a.left<b.right-.5&&a.right>b.left+.5&&a.top<b.bottom-.5&&a.bottom>b.top+.5;
-  for(const phase of ['waiting','working','done']){
-   const s=structuredClone(seed);for(const a of s.agents)a.status=phase;GameVisuals.render(s);
+  for(const phase of ['waiting','working','done'])for(const step of seed.steps){
+   const s=structuredClone(seed);s.step=step.number;for(const a of s.agents)a.status=phase;GameVisuals.render(s);
    const nodes=new Map([...document.querySelectorAll('.flow-node')].map(n=>[Number(n.dataset.agent),n]));nodes.set(0,document.querySelector('.map-finish'));
    const cards=[...nodes].map(([id,n])=>[id,n.querySelector('.node-card').getBoundingClientRect()]);
    for(let i=0;i<cards.length;i++)for(let j=i+1;j<cards.length;j++)if(overlaps(cards[i][1],cards[j][1]))problems.push(`${phase}: cards ${cards[i][0]} / ${cards[j][0]}`);

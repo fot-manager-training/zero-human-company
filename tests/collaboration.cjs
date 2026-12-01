@@ -49,7 +49,7 @@ const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8002/zero-human-company/
   await page.waitForSelector('#approve',{timeout:20000});
   const state=await page.evaluate(async()=>(await (window.gameTransport||fetch)('/api/state')).json());
   if(state.approval||state.agents[6].status!=='waiting')throw Error('Human decision was bypassed');
-  await page.click('.tab[data-view="cowork"]');await page.selectOption('#gc-table-select','6');
+  await page.click('.tab[data-view="cowork"]');await page.selectOption('#gc-table-select','3');
   await page.waitForSelector('[data-gc-action="approve"]');await page.click('[data-gc-action="approve"]');
   await page.click('.tab[data-view="company"]');await page.click('[data-speed="16"]');
   await page.waitForFunction(()=>document.querySelectorAll('.flow-node.done').length===10,null,{timeout:15000});
