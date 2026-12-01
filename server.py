@@ -18,6 +18,7 @@ from business_data import sources, partners
 
 ROOT = Path(__file__).parent
 SCENARIO_VERSION = 2
+STEP_SECONDS = 6
 
 
 class GameError(Exception):
@@ -150,7 +151,7 @@ class Game:
     def start_task(self, table, now):
         agent = self.state['agents'][table - 1]
         note = STEPS[self.state['step'] - 1][1][table][0]
-        agent.update(status='working', due=now + 3 / self.state['config']['speed'])
+        agent.update(status='working', due=now + STEP_SECONDS / self.state['config']['speed'])
         self.event('agent', 'В работе: ' + self.state['steps'][self.state['step'] - 1]['title'].lower(), table)
         self.event('dialogue', note, table)
 

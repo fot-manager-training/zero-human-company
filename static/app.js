@@ -54,7 +54,10 @@ $('#reset-dialog').addEventListener('cancel',()=>{tableDemoPending=false;quickPe
 $('#quick-demo').onclick=()=>safe(async()=>{tableDemoPending=false;if(state.started){quickPending=true;$('#reset-dialog').showModal()}else await quickStart()});
 $('#present-mode').onclick=()=>{const enabled=document.body.classList.toggle('presenting');$('#present-mode').textContent=enabled?'↙ Обычный вид':'⛶ На большой экран'};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.body.classList.remove('presenting');$('#present-mode').textContent='⛶ На большой экран'}});
-$('#flow-pause').onclick=()=>safe(()=>api('/api/action',{action:state.running?'pause':'resume'}));
+$('#flow-pause').onclick=()=>safe(()=>{
+ if(window.GameVisuals.toggleFinishPause())return;
+ return api('/api/action',{action:state.running?'pause':'resume'});
+});
 $('#conversation-filter').onchange=()=>window.GameVisuals.render(state);
 document.addEventListener('keydown',e=>{const agent=e.target.closest('[data-agent]');if(agent&&(e.key==='Enter'||e.key===' ')){e.preventDefault();agent.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
 window.addEventListener('hashchange',()=>{const view=location.hash.slice(1);if(['company','cowork','conversation','architecture','journal'].includes(view))showView(view)});

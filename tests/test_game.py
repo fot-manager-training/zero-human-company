@@ -138,16 +138,16 @@ class GameTests(unittest.TestCase):
         with patch('server.time.time', return_value=100):
             self.g.action({'action':'start'})
             self.g.tick(100)
-            self.assertEqual(self.g.state['agents'][0]['due'], 103)
+            self.assertEqual(self.g.state['agents'][0]['due'], 106)
             self.g.configure({'speed': 16})
-            self.assertAlmostEqual(self.g.state['agents'][0]['due'], 100.1875)
+            self.assertAlmostEqual(self.g.state['agents'][0]['due'], 100.375)
             self.g.action({'action':'pause'})
             self.g.configure({'speed': 8})
-            self.assertAlmostEqual(self.g.state['agents'][0]['due'], 100.375)
+            self.assertAlmostEqual(self.g.state['agents'][0]['due'], 100.75)
         with patch('server.time.time', return_value=200):
             self.g.action({'action':'resume'})
-            self.assertAlmostEqual(self.g.state['agents'][0]['due'], 200.375)
-            self.g.tick(200.5)
+            self.assertAlmostEqual(self.g.state['agents'][0]['due'], 200.75)
+            self.g.tick(201)
             self.assertEqual(self.g.state['agents'][0]['status'], 'done')
 
 if __name__=='__main__': unittest.main()

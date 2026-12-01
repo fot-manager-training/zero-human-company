@@ -75,7 +75,7 @@ window.CoWork = (() => {
     document.querySelectorAll('[data-start-table-demo]').forEach(el=>el.disabled=demo.active);
     $('#gc-demo-pause').disabled=!demo.active;$('#gc-demo-pause').textContent=demo.paused?'▶ Продолжить':'Ⅱ Пауза';
     $('#gc-demo-stop').disabled=!demo.active;
-    if(document.activeElement!==$('#gc-demo-speed'))$('#gc-demo-speed').value=latest?.config.speed||2;
+    if(document.activeElement!==$('#gc-demo-speed'))$('#gc-demo-speed').value=latest?.config.speed||1;
     $('.gc-app')?.classList.toggle('is-typing',demo.active&&demo.stage.includes('typing')&&!demo.paused);
   }
   function cancelDemo(){

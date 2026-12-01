@@ -10,6 +10,7 @@ const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8002/zero-human-company/
   await page.reload();await page.waitForSelector('.flow-node');
   for(const selector of ['.metrics','.hero-card','.eyebrow','#progress-value'])if(await page.locator(selector).count())throw Error('Removed element remains: '+selector);
   if((await page.locator('body').innerText()).includes('Браузерное демо'))throw Error('Removed phrase remains');
+  if(await page.locator('.flow-node .station-person').count()!==10)throw Error('Each department needs a worker');
   if(await page.locator('.flow-node.collapsed').count()!==10)throw Error('Inactive agents must be collapsed');
   if((await page.evaluate(async()=>(await(window.gameTransport||fetch)('/api/state')).json())).config.auto_approve)throw Error('Human decision must be the default');
   if(await page.locator('.console,#tables-view,#handoff-live').count())throw Error('Removed console or terminals remain');
@@ -25,6 +26,7 @@ const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8002/zero-human-company/
   await page.screenshot({path:'/tmp/zh-collaboration-cowork.png',fullPage:true});
   await page.click('#gc-send');await page.click('.gc-watch');
   await page.waitForSelector('.running-agent',{timeout:15000});
+  if(await page.locator('.walking-courier .leg-near').count()!==1)throw Error('Expected a courier with animated legs');
   const first=await page.locator('.running-agent').first().getAttribute('transform');
   await page.waitForTimeout(220);
   const second=await page.locator('.running-agent').first().getAttribute('transform');
@@ -46,13 +48,17 @@ const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8002/zero-human-company/
   });
   if(layout)throw Error(layout);
   await page.screenshot({path:'/tmp/zh-collaboration-running.png',fullPage:true});
+  await page.click('[data-speed="8"]');
   await page.waitForSelector('#approve',{timeout:20000});
   const state=await page.evaluate(async()=>(await (window.gameTransport||fetch)('/api/state')).json());
   if(state.approval||state.agents[6].status!=='waiting')throw Error('Human decision was bypassed');
   await page.click('.tab[data-view="cowork"]');await page.selectOption('#gc-table-select','3');
   await page.waitForSelector('[data-gc-action="approve"]');await page.click('[data-gc-action="approve"]');
   await page.click('.tab[data-view="company"]');await page.click('[data-speed="16"]');
-  await page.waitForFunction(()=>document.querySelectorAll('.flow-node.done').length===10,null,{timeout:15000});
+  await page.waitForSelector('.delivery-vehicle .vehicle-model polygon',{timeout:15000});
+  if(!(await page.locator('#map-delivered').innerText()).includes('В пути'))throw Error('Delivery was reported before the truck arrived');
+  await page.waitForSelector('.map-finish.complete',{timeout:15000});
+  if(!(await page.locator('#map-delivered').innerText()).includes('100'))throw Error('The confirmed delivery count is missing');
   await page.click('.tab[data-view="cowork"]');await page.selectOption('#gc-table-select','10');
   if(!(await page.locator('#gc-history').innerText()).includes('РЕЗУЛЬТАТ ДЛЯ ПРОВЕРКИ ЧЕЛОВЕКОМ'))throw Error('Human review output missing');
   for(const view of ['cowork','company']){

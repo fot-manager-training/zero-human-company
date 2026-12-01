@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from server import Game, DEFAULT_BRIEF
+from server import Game, DEFAULT_BRIEF, STEP_SECONDS
 from scenario import APPROVAL_REQUEST, APPROVAL_STEP, COMPLETE_MESSAGE, LAST_STEP, STEPS, transfers
 from scripts.build_data import build as build_data
 
@@ -34,9 +34,8 @@ def build(destination):
             variants[str(reserve)+design] = steps
             game.db.close()
     template = Game.fresh()
-    template['config'].update(speed=2, auto_approve=False)
     data = {'template': template, 'variants': variants, 'brief': DEFAULT_BRIEF, 'last_step': LAST_STEP,
-            'approval_step': APPROVAL_STEP, 'approval_request': APPROVAL_REQUEST, 'complete_message': COMPLETE_MESSAGE}
+            'step_seconds': STEP_SECONDS, 'approval_step': APPROVAL_STEP, 'approval_request': APPROVAL_REQUEST, 'complete_message': COMPLETE_MESSAGE}
     (destination/'demo-data.js').write_text('window.ZH_DEMO_DATA = '+json.dumps(data, ensure_ascii=False)+';\n')
     for name in ('app.js', 'style.css', 'local-engine.js', 'architecture.svg', 'visualization.js', 'cowork.js', 'guide.js', 'process.svg', 'request.svg', 'states.svg', 'hero-team.png', 'business-data.js', 'workbench.js'):
         shutil.copyfile(ROOT/'static'/name, destination/name)

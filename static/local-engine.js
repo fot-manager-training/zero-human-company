@@ -44,7 +44,7 @@
   }
   function startTask(agent, now) {
     agent.status = 'working';
-    agent.due = now + 3 / game.config.speed;
+    agent.due = now + data.step_seconds / game.config.speed;
     event('agent', 'В работе: ' + currentStep().title.toLowerCase(), agent.id);
     event('dialogue', task(game.step, agent.id).note, agent.id);
   }
