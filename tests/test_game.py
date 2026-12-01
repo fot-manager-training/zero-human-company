@@ -83,9 +83,11 @@ class GameTests(unittest.TestCase):
         self.assertEqual(self.g.state['step'], 10)
         self.g.action({'action':'approve'})
         for _ in range(5): self.advance()
-        for table in (9,):
-            self.g.message({'table_id':table, 'text':'Подготовить результат'})
-            self.advance()
+        self.g.message({'table_id':9, 'text':'Передать партию'})
+        self.advance()
+        self.assertEqual(self.g.state['step'], 14)
+        self.assertEqual(self.g.state['agents'][7]['status'], 'working')
+        self.advance()
         self.assertTrue(self.g.state['complete'])
         self.assertEqual([m['table'] for m in self.g.state['messages']], [1,2,3,5,6,4,7,8,9])
 
