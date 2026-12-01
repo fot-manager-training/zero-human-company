@@ -17,7 +17,7 @@ from scenario import (
 from business_data import sources, partners
 
 ROOT = Path(__file__).parent
-SCENARIO_VERSION = 2
+SCENARIO_VERSION = 3
 STEP_SECONDS = 6
 
 
@@ -34,7 +34,7 @@ class Game:
         if saved and saved.get('scenario_version') != SCENARIO_VERSION:
             # Preserve the old run under a separate ID because its completed actions
             # cannot be replayed as approvals or deliveries in the new scenario.
-            self.db.execute('INSERT OR IGNORE INTO snapshot VALUES (0, ?)', (row[0],))
+            self.db.execute('INSERT OR IGNORE INTO snapshot VALUES (?, ?)', (-saved.get('scenario_version', 0), row[0]))
             saved = None
         self.state = saved or self.fresh()
         # Live timers do not survive a restart. Resume explicitly from the UI.
@@ -92,7 +92,7 @@ class Game:
         with self.lock:
             table = payload.get('table_id')
             text = payload.get('text', '')
-            if type(table) is not int or not 1 <= table <= 10: raise GameError('table_id: целое число от 1 до 10')
+            if type(table) is not int or not 1 <= table <= len(ROLES): raise GameError(f'table_id: целое число от 1 до {len(ROLES)}')
             if not isinstance(text, str) or not text.strip() or len(text) > 4000: raise GameError('Текст: от 1 до 4000 символов')
             key = payload.get('request_id')
             if key is not None and (not isinstance(key, str) or not 1 <= len(key) <= 100): raise GameError('Некорректный request_id')

@@ -1,7 +1,7 @@
 // Loaded only in the GitHub Pages build. The server version uses the HTTP API.
 (() => {
   const data = window.ZH_DEMO_DATA;
-  const key = 'zh-company-browser-demo-v4';
+  const key = 'zh-company-browser-demo-v5';
   const copy = value => JSON.parse(JSON.stringify(value));
   const fresh = () => ({ ...copy(data.template), id: crypto.randomUUID().slice(0, 8) });
   let game;
@@ -20,7 +20,7 @@
   const ensure = (condition, text) => { if (!condition) throw Error(text); };
   function message(payload) {
     const id = payload.table_id, text = payload.text;
-    ensure(Number.isInteger(id) && id >= 1 && id <= 10, 'Выберите стол от 1 до 10');
+    ensure(Number.isInteger(id) && id >= 1 && id <= game.agents.length, `Выберите стол от 1 до ${game.agents.length}`);
     ensure(typeof text === 'string' && text.trim() && text.length <= 4000, 'Введите сообщение до 4000 символов');
     if (payload.request_id && game.receipts[payload.request_id]) return game.receipts[payload.request_id];
     ensure(!game.complete, 'Игра завершена. Создайте новую игру.');

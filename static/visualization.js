@@ -4,11 +4,10 @@ window.GameVisuals = (() => {
   const $ = s => document.querySelector(s);
   const name = (s, id) => id === 0 ? 'Команда' : s.agents[id - 1].name;
   const status = {waiting:'Ожидает входящие данные',ready:'Ваш ход',working:'Работает',approval:'Ждёт решения капитана',done:'Работа завершена'};
-  const external = new Set([4,7,8,10]);
-  const points = {1:[164,280],2:[435,280],3:[706,280],4:[1036,280],8:[1311,280],
-                  9:[164,585],5:[435,585],6:[706,585],7:[1036,585],10:[1311,585],0:[706,789]};
-  const board={width:1480,height:950},halfWidth=96,cardTop=-39,expandedBottom=107;
-  const dockX=[270,740,1210],dockY=904;
+  const external = new Set([4,7,8]);
+  const points = {1:[164,280],2:[435,280],3:[706,280],4:[1036,280],8:[1311,407],
+                  9:[164,585],5:[435,585],6:[706,585],7:[1036,585],0:[1311,718]};
+  const board={width:1480,height:795},halfWidth=96,cardTop=-39,expandedBottom=107;
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   let selectedStep = null;
   let routePaths=new Map();
@@ -44,13 +43,17 @@ window.GameVisuals = (() => {
       surface([[x+2,y+4,19],[x+width-2,y+4,19],[x+width-2,y+4,15+height],[x+2,y+4,15+height]], '#eef7fa') +
       content(x+2, y+4.35, 19, width-4, height-4);
   }
+  function trendLine(points,color){
+    const d='M'+points.map(point=>iso(...point).map(value=>value.toFixed(1)).join(' ')).join('L');
+    return `<path class="screen-trend" d="${d}" pathLength="1" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
   function chart(x, y, z, w, h) {
-    const grid = [0.22,0.51,0.8].map(row => wire([[x+3,y,z+h*row],[x+w-3,y,z+h*row]], '#a7c7d7', 0.7)).join('');
-    const bars = [0.27,0.57,0.45,0.79,0.64,0.88].map((v,i) => {
+    const grid=[.22,.51,.8].map(row=>wire([[x+3,y,z+h*row],[x+w-3,y,z+h*row]],'#a7c7d7',.7)).join('');
+    const bars=[.27,.57,.45,.79,.64,.88].map((v,i)=>{
       const col=x+4+i*(w-8)/6;
-      return `<g class="model-bar" style="--delay:${i * -140}ms">${surface([[col,y,z+1],[col+4,y,z+1],[col+4,y,z+h*v],[col,y,z+h*v]], i%2?'#448f84':'#ddab62')}</g>`;
+      return `<g class="model-bar" style="--delay:${i*150}ms">${surface([[col,y,z+1],[col+5,y,z+1],[col+5,y,z+h*v],[col,y,z+h*v]],i%2?'#448f84':'#ddab62')}</g>`;
     }).join('');
-    const trend = wire([0.24,0.42,0.38,0.68,0.60,0.95].map((v,i) => [x+4+i*(w-7)/6,y,z+h*v]), '#9d5736');
+    const trend=trendLine([.24,.42,.38,.68,.60,.95].map((v,i)=>[x+4+i*(w-7)/6,y,z+h*v]),'#9d5736');
     return grid+bars+trend;
   }
   function profiles(x,y,z,w,h) {
@@ -59,10 +62,14 @@ window.GameVisuals = (() => {
       return `<g class="model-profile" style="--delay:${i * -270}ms">${dot(x+6,y,row,1.8,i===0?'#f4b65b':'#6dc8bf')}${wire([[x+12,y,row],[x+w-7-i*4,y,row]], '#6d949e',1)}</g>`;
     }).join('');
   }
+  function splitScreen(x,y,z,w,h){
+    const width=w*.34;
+    return profiles(x,y,z+4,width,h*.87)+chart(x+width+4,y,z,w-width-4,h);
+  }
   function plotRoute(x,y,z,w,h) {
     const track=[[x+4,y,z+4],[x+14,y,z+7],[x+22,y,z+4],[x+27,y,z+h-7],[x+w-5,y,z+h-5]];
     return wire([[x+1,y,z+h/2],[x+w-1,y,z+h/2]], '#bfd2dc', 0.8) +
-      wire(track,'#b26e34',1.8,'class="model-route"') +
+      trendLine(track,'#b26e34') +
       track.filter((_,i)=>i%2===0).map(p=>dot(...p,2,'#529586','model-pulse')).join('');
   }
   function parcels(positions) {
@@ -81,28 +88,28 @@ window.GameVisuals = (() => {
   function station(id) {
     switch (id) {
       case 1:
-        return screen(-31,-22,58,29,profiles) + solid(-26,2,8,49,22,8,ivory) +
+        return screen(-47,-31,93,51,splitScreen) + solid(-26,2,8,49,22,8,ivory) +
           solid(-11,6,16,19,12,1,teal) + solid(27,-1,8,9,9,14,gold);
       case 2:
-        return screen(-21,-17,48,30,profiles) + solid(-32,5,8,26,17,4,ivory) +
+        return screen(-46,-31,91,51,splitScreen) + solid(-32,5,8,26,17,4,ivory) +
           solid(-32,5,12,25,17,4,teal) + solid(-29,4,16,25,17,2,ivory) + dot(23,21,11,3,'#ffd182','model-pulse');
       case 3:
-        return screen(-34,-22,65,41,chart) + solid(-6,9,8,30,10,3,ivory) +
+        return screen(-53,-33,105,59,chart) + solid(-6,9,8,30,10,3,ivory) +
           dot(18,19,11,2.4,'#a6edcf','model-pulse');
       case 4:
-        return screen(-29,-18,54,34,(x,y,z,w,h) => {
-          const cx=x+w*0.50, cy=z+h*0.48;
+        return screen(-49,-32,98,57,(x,y,z,w,h) => {
+          const cx=x+w*.32, cy=z+h*.50;
           const [px,py]=iso(cx,y,cy);
           return `<ellipse cx="${px}" cy="${py}" rx="7.5" ry="9.5" fill="#ffc16a" class="model-pulse"/>` +
             wire([[cx-3,y,cy+9],[cx-3,y,cy+13],[cx+3,y,cy+13],[cx+3,y,cy+9]],'#bb7839') +
-            wire([[x+5,y,z+5],[x+14,y,z+5],[x+14,y,z+8]],'#568f88');
+            chart(x+w*.53,y,z+4,w*.43,h*.77);
         }) + solid(-23,3,8,36,23,3,ivory) +
           wire([[-19,7,12],[-4,17,12],[5,11,12]],'#b77937',2.4,'class="design-stroke"');
       case 5:
-        return screen(-35,-20,53,35,chart) +
+        return screen(-45,-31,94,55,chart) +
           [31,23,15].map((w,i) => solid(16+(31-w)/2,4+(31-w)/2,8+i*6,w,w,6,i===1?ivory:gold)).join('');
       case 6:
-        return screen(-28,-19,52,29,profiles) +
+        return screen(-46,-31,92,51,splitScreen) +
           [0,1,2].map(i => `<g class="model-document" style="--delay:${i*-320}ms">${solid(-29+i*16,6,8,12,16,8+i*3,[gold,ivory,teal][i])}</g>`).join('');
       case 7:
         return solid(-35,4,8,73,18,6,steel) +
@@ -112,20 +119,17 @@ window.GameVisuals = (() => {
           wire([[21,-17,26],[21,-16,48],[9,0,42],[8,1,30]], '#edac51',5) +
           dot(21,-16,48,4,'#ffe2a1') + dot(8,1,29,3,'#8de1c9','model-pulse');
       case 8:
-        return screen(-31,-20,61,36,plotRoute) + parcels([[-17,7,8,16],[13,8,8,11]]);
+        return screen(-48,-34,94,56,plotRoute) +
+          solid(-44,3,8,85,24,2,steel) +
+          `<g transform="translate(7,8)"><g class="model-truck">${truck()}</g></g>`;
       case 9:
         return solid(-32,-12,8,63,18,4,steel) +
           solid(-29,-12,12,4,16,31,steel) + solid(25,-12,12,4,16,31,steel) +
           solid(-29,-12,30,58,16,3,steel) +
           parcels([[-18,-9,33,12],[2,-9,33,9],[15,5,8,15],[16,8,20,10]]) +
           `<g class="model-sort">${parcels([[-21,10,8,13]])}</g>`;
-      case 10:
-        return solid(-44,-14,8,85,34,2,steel) +
-          wire([[-42,4,10.4],[36,4,10.4]],'#a1aeb7',1,'stroke-dasharray="4 5"') +
-          `<g transform="translate(0,-10)"><g class="model-truck">${truck()}</g></g>`;
       default:
-        return solid(-24,-18,8,47,37,5,steel) +
-          screen(-25,-8,49,26,profiles) + solid(-16,9,8,32,14,3,ivory);
+        return '';
     }
   }
   const outfits = [
@@ -139,8 +143,8 @@ window.GameVisuals = (() => {
     1:[16,29,'point','sheet'], 2:[21,23,'desk','sheet'],
     3:[13,25,'desk','tablet'], 4:[14,21,'desk','tablet'],
     5:[4,25,'point','tablet'], 6:[23,25,'sort','folder'],
-    7:[-24,24,'sort','box'], 8:[15,24,'point','tablet'],
-    9:[13,23,'sort','box'], 10:[-27,24,'sort','box']
+    7:[-24,24,'sort','box'], 8:[15,27,'sort','box'],
+    9:[13,23,'sort','box']
   };
   function carriedObject(kind) {
     if(kind==='box'){
@@ -152,7 +156,7 @@ window.GameVisuals = (() => {
   function figure(id, mode, cargo, person=0) {
     const [top,pants,hair]=outfits[(id+person-1)%outfits.length];
     const skin=(id+person)%3===0?'#c39376':'#efc8a9';
-    const cap=id===7||id===9||id===10;
+    const cap=id===7||id===9||id===8;
     return `<ellipse cx="0" cy="0" rx="11" ry="3" fill="#294765" opacity=".19"/>
       <g class="figure-body">
         <path class="figure-leg leg-far" d="M-2-12L-3-6-4-1" fill="none" stroke="${pants}" stroke-width="3.7" stroke-linecap="round"/>
@@ -171,7 +175,7 @@ window.GameVisuals = (() => {
         </g>
       </g>`;
   }
-  const crewSizes={1:2,2:4,3:5,4:3,5:7,6:8,7:11,8:6,9:9,10:10};
+  const crewSizes={1:2,2:4,3:5,4:3,5:7,6:8,7:11,8:6,9:9};
   const crewSpots=[
     [64,-8,-1],[-65,-9,1],[39,13,-1],[-47,12,1],[0,27,1],
     [83,-4,-1],[-82,-3,1],[-24,22,1],[25,23,-1],[50,-23,-1]
@@ -180,13 +184,31 @@ window.GameVisuals = (() => {
     const pose=peopleByStation[id];
     if(!pose)return '';
     const [x,y,mode,cargo]=pose, [px,py]=iso(x,y,9);
-    const facing=[1,4,6,9,10].includes(id)?-1:1;
+    const facing=[1,4,6,9].includes(id)?-1:1;
     const people=crewSpots.slice(0,crewSizes[id]-1).map(([x,y,direction],i)=>{
       const action=mode==='sort'?'sort':i%3===0?'point':'desk';
       return {x,y,direction,scale:i%2===0?.73:.66,action,cargo,person:i+1};
     });
-    people.push({x:px,y:py,direction:facing,scale:.91,action:mode,cargo:id===2&&delivered?'box':cargo,person:0});
-    return people.sort((a,b)=>a.y-b.y).map(p=>`<g transform="translate(${p.x},${p.y}) scale(${p.direction*p.scale},${p.scale})"><g class="station-person ${p.action}" style="--crew-delay:${p.person*-190}ms">${figure(id,p.action,p.cargo,p.person)}</g></g>`).join('');
+    people.unshift({x:px,y:py,direction:facing,scale:.91,action:mode,cargo:id===2&&delivered?'box':cargo,person:0});
+    const near=people.filter(p=>p.x<0).sort((a,b)=>a.y-b.y);
+    const far=people.filter(p=>p.x>=0).sort((a,b)=>a.y-b.y);
+    for(const a of near){
+      if(!far.length)break;
+      const b=far.shift();
+      const distance=b.x-a.x;
+      if(distance<29)continue;
+      const move=Math.min(35,(distance-22)/2);
+      const vertical=(b.y-a.y)*.35;
+      a.walk={x:move,y:vertical,delay:(a.person%4)*120};
+      b.walk={x:-move,y:-vertical,delay:a.walk.delay};
+      a.direction=1;
+      b.direction=-1;
+    }
+    return people.sort((a,b)=>a.y-b.y).map(p=>{
+      const walk=p.walk;
+      const style=walk?` style="--meet-x:${walk.x}px;--meet-y:${walk.y}px;--meet-delay:${walk.delay}ms"`:'';
+      return `<g transform="translate(${p.x},${p.y})"><g class="crew-walk${walk?' has-partner':''}"${style}><g transform="scale(${p.direction*p.scale},${p.scale})"><g class="station-person ${p.action}" style="--crew-delay:${p.person*-190}ms">${figure(id,p.action,p.cargo,p.person)}</g></g></g></g>`;
+    }).join('');
   }
   const headings=16;
   const vanViews=Array.from({length:headings},(_,index)=>orientedTruck(index));
@@ -253,22 +275,21 @@ window.GameVisuals = (() => {
       '5-6':()=>[right(5),left(6)],
       '4-6':()=>[left(4,22),[867,302],[867,558],right(6,-27)],
       '6-7':()=>[right(6),left(7)],
-      '6-8':()=>[right(6,29),[900,614],[900,451],[1390,451],bottom(8,79)],
+      '6-8':()=>[right(6,29),[900,614],[900,449],[1160,449],[1160,431],left(8,24)],
       '3-6':()=>[bottom(3,80),top(6,80)],
       '3-4':()=>[right(3),left(4)],
       '3-7':()=>[right(3,27),[844,307],[844,540],[915,540],[915,568],left(7,-17)],
-      '3-8':()=>[top(3,72),[778,104],[1235,104],top(8,-76)],
+      '3-8':()=>[top(3,72),[778,104],[1419,104],[1428,122],[1428,388],right(8,-19)],
       '7-9':()=>[bottom(7,-70),[966,718],[236,718],bottom(9,72)],
-      '9-10':()=>[bottom(9,-74),[90,744],[1380,744],bottom(10,69)],
-      '2-10':()=>[top(2,-74),[361,130],[420,110],[1420,110],[1441,132],[1441,565],[right(10)[0],585]],
-      '0-10':()=>[right(0),[1235,789],bottom(10,-76)]
+      '8-9':()=>[right(8,22),[1446,429],[1446,766],[90,766],bottom(9,-74)],
+      '2-8':()=>[top(2,-74),[361,130],[420,115],[1454,115],[1454,406],right(8)],
+      '0-8':()=>[top(0),bottom(8)]
     };
     const [x]=points[from], [target]=points[to];
     if(!paths[key])return rounded(x<target?[right(from),left(to)]:[left(from),right(to)]);
     const vertices=paths[key]();
-    return rounded(from<to?vertices:vertices.reverse(),key==='2-10'?19:12);
+    return rounded(from<to?vertices:vertices.reverse(),key==='2-8'?19:12);
   }
-  function packet(e,s){return `<rect x="-180" y="-32" width="360" height="68" rx="12"/><text y="-10">${h(name(s,e.data.from))} → ${h(name(s,e.data.to))}</text><text class="packet-text" y="13">${h(e.data.label)}</text><text class="packet-caption" y="28">Шаг ${e.step}</text>`}
   function summary(a,o,truckOut) {
     return ({1:'Поздравить партнёров',2:o.quantity?`${o.quantity} шт. · резерв ${o.reserve}`:'Рассчитать тираж',
       3:o.paid?`Оплачено ${o.paid.toLocaleString('ru-RU')} ₽`:'Лимит, оплата и договоры',
@@ -276,15 +297,15 @@ window.GameVisuals = (() => {
       5:o.marketing_approved?'Макет утверждён':'Заявка и согласование',
       6:o.number?'Заказ передан в производство':'Собрать КП и оформить заказ',
       7:o.boxes?`${o.quantity} шт. · ${o.boxes} коробок`:'КП, выпуск и упаковка',
-      8:'КП на доставку',9:o.accepted?`Принято ${o.accepted} шт.`:'Передать партию логистике',
-      10:truckOut?'Грузовик в пути':o.delivered?`Доставлено ${o.delivered} партнёрам`:'Доставка и отчёт'})[a.id];
+      8:truckOut?'Грузовик в пути':o.delivered?`Доставлено ${o.delivered} партнёрам`:'КП, доставка и отчёт',
+      9:o.accepted?`Принято ${o.accepted} шт.`:'Передать партию логистике'})[a.id];
   }
   let activeGame=null, seen=new Set(), movers=[], snapshot=null, previousFrame=performance.now();
   let finishPaused=false;
   const ns='http://www.w3.org/2000/svg';
-  const isDelivery = e => e.step===14 && e.data.from===10 && e.data.to===2;
-  const isReport = e => e.step===14 && e.data.from===10 && e.data.to===0;
-  function makeMover(e,s){
+  const isDelivery = e => e.step===14 && e.data.from===8 && e.data.to===2;
+  const isReport = e => e.step===14 && e.data.from===8 && e.data.to===0;
+  function makeMover(e){
     if(reducedMotion.matches)return;
     const layer=$('#motion-layer');
     const route=routePaths.get(`${e.data.from}-${e.data.to}`);
@@ -299,14 +320,9 @@ window.GameVisuals = (() => {
     person.innerHTML=delivery
       ? '<g class="vehicle-model"></g>'
       : `<g class="courier-model">${figure(e.data.from,'walk',e.step===12||e.step===13?'box':'sheet')}</g>`;
-    const bubble=document.createElementNS(ns,'g');
-    bubble.setAttribute('class','moving-message');
-    bubble.style.display='none';
-    bubble.innerHTML=packet(e,s);
     layer.appendChild(person);
-    layer.appendChild(bubble);
     const dependency=isReport(e)?movers.find(m=>m.delivery):null;
-    const m={event:e,path,person,bubble,delivery,dependency,length:path.getTotalLength(),progress:0,heading:null,
+    const m={event:e,path,person,delivery,dependency,length:path.getTotalLength(),progress:0,heading:null,
       model:person.querySelector(delivery?'.vehicle-model':'.courier-model'),
       body:person.querySelector('.figure-body'),farLeg:person.querySelector('.leg-far'),nearLeg:person.querySelector('.leg-near')};
     person.style.display=dependency?'none':'';
@@ -340,7 +356,6 @@ window.GameVisuals = (() => {
     const delta=Math.min(100,now-previousFrame);previousFrame=now;
     const paused=finishPaused||(snapshot&&!snapshot.running&&!snapshot.complete);
     let relayout=false;
-    const visible=movers.filter(m=>!m.dependency||m.dependency.progress>=1).slice(-3);
     for(const m of [...movers]){
       if(m.dependency&&m.dependency.progress<1)continue;
       m.person.style.display='';
@@ -349,11 +364,8 @@ window.GameVisuals = (() => {
       if(reducedMotion.matches)m.progress=1;
       else if(!paused)m.progress+=delta/duration;
       placeMover(m);
-      const slot=visible.indexOf(m);
-      m.bubble.style.display=slot<0?'none':'';
-      if(slot>=0)m.bubble.setAttribute('transform',`translate(${dockX[slot]},${dockY})`);
       if(m.progress>=1){
-        m.path.remove();m.person.remove();m.bubble.remove();
+        m.path.remove();m.person.remove();
         movers=movers.filter(x=>x!==m);
         relayout=true;
       }
@@ -395,15 +407,13 @@ window.GameVisuals = (() => {
       <radialGradient id="floor-color" cx="52%" cy="35%" r="74%"><stop stop-color="#fcfefe"/><stop offset="1" stop-color="#edf3f5"/></radialGradient>
     </defs><g aria-hidden="true">
       <rect width="${board.width}" height="${board.height}" fill="url(#floor-color)"/>
-      <rect width="${board.width}" height="850" fill="url(#floor-grid)" opacity=".55"/>
-      <rect class="zone-bg zone-bg-inside" x="24" y="24" width="810" height="807" rx="24"/>
-      <rect class="zone-bg zone-bg-external" x="898" y="24" width="558" height="751" rx="24"/>
-      <rect class="logistics-zone" x="1177" y="96" width="266" height="644" rx="18"/>
+      <rect width="${board.width}" height="795" fill="url(#floor-grid)" opacity=".55"/>
+      <rect class="zone-bg zone-bg-inside" x="24" y="24" width="810" height="727" rx="24"/>
+      <rect class="zone-bg zone-bg-external" x="898" y="24" width="558" height="745" rx="24"/>
       <circle class="zone-chip inside" cx="58" cy="63" r="6"/>
       <text class="zone-title inside" x="77" y="69">Отделы компании</text>
       <circle class="zone-chip external" cx="932" cy="63" r="6"/>
       <text class="zone-title external" x="951" y="69">Внешние подрядчики</text>
-      <text class="zone-group-title" x="1323" y="724">Одна логистическая компания</text>
     </g>`;
 
     routePaths=new Map();
@@ -411,7 +421,7 @@ window.GameVisuals = (() => {
       const path=route(from,to,involved);
       routePaths.set(`${from}-${to}`,path);
       routePaths.set(`${to}-${from}`,route(to,from,involved));
-      const road=key==='2-10';
+      const road=key==='2-8';
       if(road)svg+=`<path class="delivery-road" d="${path}" aria-hidden="true"/>`;
       const kind=external.has(from)||external.has(to)?' cross-link':' inside-link';
       svg+=`<path id="edge-${key}" d="${path}" data-from="${from}" data-to="${to}" class="flow-edge${kind}${inTransit.has(key)?' sent':''}" aria-hidden="true"/>`;
@@ -424,7 +434,7 @@ window.GameVisuals = (() => {
       const dialogue=s.events.findLast(e=>e.kind==='dialogue'&&e.table===a.id);
       const note=a.status==='approval'?['Решение капитана','Подтвердите оплату и оформление договоров.']:a.status==='working'?['Работа помощника',dialogue?.text??a.task]:['Передача результата',outgoing?.data.label??a.task];
       const active=workers.has(a.id), zone=external.has(a.id)?'external':'inside';
-      svg+=`<g class="flow-node agent ${zone} ${a.status} ${expanded?'expanded':'collapsed'} ${active?'island-working':''} ${a.id===10&&(truckOut||delivered)?'truck-out':''}" data-agent="${a.id}" data-zone="${zone}" tabindex="0" role="button" aria-label="Стол ${a.id}: ${h(a.name)}, ${zone==='external'?'внешний подрядчик':'отдел компании'}, в команде ${crewSizes[a.id]}, ${status[a.status]}" transform="translate(${x},${y})">
+      svg+=`<g class="flow-node agent ${zone} ${a.status} ${expanded?'expanded':'collapsed'} ${active?'island-working':''} ${a.id===8&&(truckOut||delivered)?'truck-out':''}" data-agent="${a.id}" data-zone="${zone}" tabindex="0" role="button" aria-label="Стол ${a.id}: ${h(a.name)}, ${zone==='external'?'внешний подрядчик':'отдел компании'}, в команде ${crewSizes[a.id]}, ${status[a.status]}" transform="translate(${x},${y})">
         ${scenery(a.id,delivered,active)}
         <rect class="node-card" x="-96" y="-39" width="192" height="${expanded?146:78}" rx="13"/>
         <text class="node-number" x="80" y="-19">${String(a.id).padStart(2,'0')}</text>
@@ -434,24 +444,34 @@ window.GameVisuals = (() => {
         <text class="node-summary" x="-80" y="26">${h(summary(a,s.order,truckOut))}</text>
         ${expanded?`<path class="map-card-divider" d="M-80 37H80"/><foreignObject x="-82" y="46" width="164" height="52"><div xmlns="http://www.w3.org/1999/xhtml" class="map-explanation"><b>${h(note[0])}</b><span>${h(note[1])}</span></div></foreignObject>`:''}</g>`;
     }
-    svg+=`<g class="map-finish ${reportReady?'complete':''}" transform="translate(${points[0].join(',')})">${scenery(0)}<rect class="node-card" x="-96" y="-39" width="192" height="78" rx="13"/><circle cx="-70" cy="0" r="12"/><text class="finish-icon" x="-70" y="5">${reportReady?'✓':'◇'}</text><text x="-49" y="-6" class="finish-title">Отчёт о доставке</text><text x="-49" y="14" class="finish-detail">${reportReady?s.order.delivered+' партнёров · резерв '+s.order.reserve:delivered?'Отчёт передают':'Ожидает доставку'}</text></g>
-      <path class="map-dock-divider" d="M40 848H1440"/><text x="43" y="870" class="map-stage-heading">ПЕРЕДАЧИ</text>`;
-
-    const hasMotion=movers.length>0||sent.some(e=>relevant(e)&&!seen.has(e.id));
-    if(!hasMotion||reducedMotion.matches){
-      const recent=sent.filter(relevant).slice(-3);
-      svg+=recent.length?recent.map((e,i)=>`<g class="moving-message recent-map-message" transform="translate(${dockX[i]},${dockY})">${packet(e,s)}</g>`).join('')
-        :`<text class="map-empty" x="43" y="904">${live?'Передачи появятся, когда отделы начнут работу.':'На этом шаге пока нет завершённых передач.'}</text>`;
-    }
+    svg+=`<g class="map-finish ${reportReady?'complete':''}" transform="translate(${points[0].join(',')})"><rect class="node-card" x="-96" y="-39" width="192" height="78" rx="13"/><circle cx="-73" cy="-2" r="11"/><text class="finish-icon" x="-73" y="3">${reportReady?'✓':'◇'}</text><text x="-53" y="-8" class="finish-title">Отчёт о доставке</text><text x="-53" y="15" class="finish-detail">${reportReady?s.order.delivered+' партнёров · резерв '+s.order.reserve:delivered?'Отчёт передают':'Ожидает доставку'}</text></g>`;
     svg+='</svg>';
     if(!$('#map-base'))$('#process-map').innerHTML=`<div id="map-base"></div><svg id="motion-layer" class="motion-layer" viewBox="0 0 ${board.width} ${board.height}" aria-hidden="true"></svg>`;
     $('#map-base').innerHTML=svg;snapshot=s;
     for(const m of movers){const r=routePaths.get(`${m.event.data.from}-${m.event.data.to}`);if(r){m.path.setAttribute('d',r);m.length=m.path.getTotalLength()}}
     const outgoing=[...unseen.filter(isDelivery),...unseen.filter(e=>!isDelivery(e))];
-    for(const e of outgoing)makeMover(e,s);
+    for(const e of outgoing)makeMover(e);
+    renderTransfers(s,sent.filter(relevant));
     for(const e of s.events)seen.add(e.id);
     updateMetrics(s,delivered,reportReady);
     updatePauseButton(s);
+  }
+  function renderTransfers(s,transfers){
+    const moving=new Map(movers.map(m=>[m.event.id,m]));
+    const recent=transfers.filter(e=>{
+      const active=moving.get(e.id);
+      return !active?.dependency||active.dependency.progress>=1;
+    }).slice(-3);
+    const markup=recent.map(e=>{
+      const active=moving.has(e.id), label=active&&isDelivery(e)?'Доставка в пути':e.data.label;
+      return `<li class="transfer-card${active?' transfer-moving':''}">
+        <span class="transfer-step">Шаг ${e.step}${active?' · В пути':''}</span>
+        <strong>${h(name(s,e.data.from))} <span aria-label="передаёт">→</span> ${h(name(s,e.data.to))}</strong>
+        <span class="transfer-result">${h(label)}</span>
+      </li>`;
+    }).join('') || '<li class="transfer-empty">Здесь появятся документы, партия и отчёт по мере передачи.</li>';
+    const list=$('#transfer-cards');
+    if(list.innerHTML!==markup)list.innerHTML=markup;
   }
   function conversation(e,s){
     const from=e.data?.from??e.table??0;
@@ -509,7 +529,7 @@ window.GameVisuals = (() => {
   }
   $('#map-step').addEventListener('change',e=>{
     selectedStep=e.target.value?Number(e.target.value):null;
-    for(const m of movers){m.path.remove();m.person.remove();m.bubble.remove()}
+    for(const m of movers){m.path.remove();m.person.remove()}
     movers=[];
     finishPaused=false;
     if(snapshot)render(snapshot);

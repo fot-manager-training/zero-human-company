@@ -39,7 +39,7 @@ class GameTests(unittest.TestCase):
         self.assertEqual(len(s['order']['contracts']), 3)
         self.assertEqual(s['order']['accepted'], 110)
         self.assertEqual(s['order']['delivered'], 100)
-        self.assertEqual(s['agents'][9]['output']['Остаток в резерве'], 10)
+        self.assertEqual(s['agents'][7]['output']['Остаток в резерве'], 10)
 
     def test_over_budget_cannot_approve(self):
         self.g.configure({'budget':10000, 'reserve':5})
@@ -83,11 +83,11 @@ class GameTests(unittest.TestCase):
         self.assertEqual(self.g.state['step'], 10)
         self.g.action({'action':'approve'})
         for _ in range(5): self.advance()
-        for table in (9, 10):
+        for table in (9,):
             self.g.message({'table_id':table, 'text':'Подготовить результат'})
             self.advance()
         self.assertTrue(self.g.state['complete'])
-        self.assertEqual([m['table'] for m in self.g.state['messages']], [1,2,3,5,6,4,7,8,9,10])
+        self.assertEqual([m['table'] for m in self.g.state['messages']], [1,2,3,5,6,4,7,8,9])
 
     def test_pause_and_restart_preserve_order(self):
         self.g.action({'action':'start'})
@@ -126,8 +126,8 @@ class GameTests(unittest.TestCase):
             [(e['step'], e['data']['from'], e['data']['to']) for e in transfers],
             [(1,1,2), (2,2,3), (3,3,5), (4,5,6), (5,6,4), (5,6,7), (5,6,8),
              (6,4,6), (6,7,6), (6,8,6), (7,6,5), (8,5,6), (9,6,3),
-             (10,3,4), (10,3,7), (10,3,8), (11,6,7), (12,7,9), (13,9,10),
-             (14,10,2), (14,10,0)])
+             (10,3,4), (10,3,7), (10,3,8), (11,6,7), (12,7,9), (13,9,8),
+             (14,8,2), (14,8,0)])
         self.assertIn('110', transfers[1]['text'])
         self.assertIn('Отчёт о доставке', transfers[-1]['text'])
         approvals = [e for e in state['events'] if e['kind']=='human' and e['data'].get('synthetic')]

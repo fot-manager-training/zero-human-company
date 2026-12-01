@@ -5,7 +5,9 @@ const base=process.env.GAME_TEST_URL||'http://127.0.0.1:8015/zero-human-company/
  const result=await page.evaluate(async()=>{
   const seed=await api('/api/state'),problems=[];
   const zoneIds=(name)=>[...document.querySelectorAll(`[data-zone="${name}"]`)].map(node=>Number(node.dataset.agent));
-  if(String(zoneIds('external'))!=='4,7,8,10'||String(zoneIds('inside'))!=='1,2,3,5,6,9')problems.push('Incorrect grouping of departments and contractors');
+  if(String(zoneIds('external'))!=='4,7,8'||String(zoneIds('inside'))!=='1,2,3,5,6,9')problems.push('Incorrect grouping of departments and contractors');
+  if(document.querySelector('.map-finish .station-model'))problems.push('The report still looks like a department');
+  if(document.querySelector('.company-floor #transfer-cards')||!document.querySelector('.transfer-panel #transfer-cards'))problems.push('Transfers should be below the map');
   const inactiveWidth=document.querySelector('[data-agent="1"] .station-model').getBBox().width *
     document.querySelector('[data-agent="1"] .station-model').transform.baseVal.consolidate().matrix.a;
   const overlaps=(a,b)=>a.left<b.right-.5&&a.right>b.left+.5&&a.top<b.bottom-.5&&a.bottom>b.top+.5;

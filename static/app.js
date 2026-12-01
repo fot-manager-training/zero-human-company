@@ -61,4 +61,13 @@ $('#flow-pause').onclick=()=>safe(()=>{
 $('#conversation-filter').onchange=()=>window.GameVisuals.render(state);
 document.addEventListener('keydown',e=>{const agent=e.target.closest('[data-agent]');if(agent&&(e.key==='Enter'||e.key===' ')){e.preventDefault();agent.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
 window.addEventListener('hashchange',()=>{const view=location.hash.slice(1);if(['company','cowork','conversation','architecture','journal'].includes(view))showView(view)});
-async function init(){const requestedTable=Number(new URL(location.href).searchParams.get('table'));if(Number.isInteger(requestedTable)&&requestedTable>=1&&requestedTable<=10)selected=requestedTable;await refresh();const initialView=location.hash.slice(1)||(requestedTable>=1&&requestedTable<=10?'cowork':'');if(['company','cowork','conversation','architecture','journal'].includes(initialView))showView(initialView);setInterval(refresh,250)}init();
+async function init(){
+ const requestedTable=Number(new URL(location.href).searchParams.get('table'));
+ const table=requestedTable===10?8:requestedTable;
+ if(Number.isInteger(table)&&table>=1&&table<=9)selected=table;
+ await refresh();
+ const initialView=location.hash.slice(1)||(table>=1&&table<=9?'cowork':'');
+ if(['company','cowork','conversation','architecture','journal'].includes(initialView))showView(initialView);
+ setInterval(refresh,250);
+}
+init();

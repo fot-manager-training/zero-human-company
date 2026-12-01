@@ -152,11 +152,9 @@ body.presenting .shell > main:has(#company-view:not(.hidden)) {max-width:none}
 .company-floor .zone-bg {stroke-width:1.6}
 .company-floor .zone-bg-inside {fill:#eaf7ed;fill-opacity:.58;stroke:#b5d7c1}
 .company-floor .zone-bg-external {fill:#edf5fd;fill-opacity:.7;stroke:#bad2e8}
-.company-floor .logistics-zone {fill:#e1effa;fill-opacity:.57;stroke:#c0d8ec}
 .company-floor .zone-title {font:650 21px system-ui,sans-serif}
 .company-floor .zone-title.inside,.company-floor .zone-chip.inside {fill:#39785c}
 .company-floor .zone-title.external,.company-floor .zone-chip.external {fill:#3a709a}
-.company-floor .zone-group-title {fill:#4a7191;font:600 12px system-ui,sans-serif;text-anchor:middle}
 .company-floor .flow-edge {fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;opacity:.34}
 .company-floor .flow-edge.inside-link {stroke:#5a9a7a}
 .company-floor .flow-edge.cross-link {stroke:#698d9c}
@@ -199,18 +197,15 @@ body.presenting .shell > main:has(#company-view:not(.hidden)) {max-width:none}
 .company-floor .finish-detail,
 .company-floor .map-empty,
 .company-floor .map-stage-heading {fill:var(--floor-muted);font-size:11px}
-.company-floor .moving-message rect {fill:#fcfdff;stroke:#bfd2e0}
-.company-floor .moving-message text {fill:var(--floor-text);font-size:11px}
-.company-floor .moving-message .packet-text {fill:var(--floor-amber);font-size:11px}
-.company-floor .moving-message .packet-caption {fill:var(--floor-muted);font-size:9px}
 .company-floor .working .model-pulse {animation:model-pulse 1.15s ease-in-out infinite alternate}
-.company-floor .working .model-bar {transform-box:fill-box;transform-origin:bottom;animation:model-bars 1.4s var(--delay,0ms) ease-in-out infinite alternate}
+.company-floor .island-working .model-bar {transform-box:fill-box;transform-origin:bottom;animation:model-bars 1.15s var(--delay,0ms) ease-out both}
+.company-floor .island-working .screen-trend {stroke-dasharray:1;animation:draw-screen 4.1s ease-in-out both}
+@keyframes draw-screen {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .company-floor .working .model-profile {animation:model-pulse 1.25s var(--delay,0ms) ease-in-out infinite alternate}
 .company-floor .working .design-stroke {stroke-dasharray:11 22;animation:model-draw 1.45s linear infinite}
 .company-floor .working .model-document {animation:model-lift 1.6s var(--delay,0ms) ease-in-out infinite alternate}
 .company-floor .working .model-sort {animation:model-sort 1.6s ease-in-out infinite alternate}
 .company-floor .working .model-conveyor {animation:model-conveyor 1.6s linear infinite}
-.company-floor .working .model-route {stroke-dasharray:5 4;animation:model-route 1s linear infinite}
 .company-floor .working .model-truck {animation:model-truck 2.45s ease-in-out infinite alternate}
 .company-floor .scene-paused .station-model * {animation-play-state:paused!important}
 .company-floor .truck-out .model-truck {visibility:hidden}
@@ -222,19 +217,37 @@ body.presenting .shell > main:has(#company-view:not(.hidden)) {max-width:none}
 .company-floor .working .station-person.sort .figure-arm {animation:staff-sort 1.2s var(--crew-delay,0ms) ease-in-out infinite alternate}
 .company-floor .working .station-person.sort .figure-body {animation:staff-shift 1.2s ease-in-out infinite alternate}
 .company-floor .scene-paused .station-person {animation-play-state:paused!important}
+.company-floor .island-working .crew-walk.has-partner {animation:crew-approach 5.2s var(--meet-delay,0ms) ease-in-out infinite}
+.company-floor .island-working .has-partner .figure-leg {transform-box:fill-box;transform-origin:top center;animation:crew-steps 5.2s var(--meet-delay,0ms) linear infinite}
+.company-floor .island-working .has-partner .leg-far {--stride-angle:19deg}
+.company-floor .island-working .has-partner .leg-near {--stride-angle:-19deg}
+.company-floor .island-working .has-partner .figure-arm {animation:crew-exchange 5.2s var(--meet-delay,0ms) ease-in-out infinite}
+@keyframes crew-approach {
+  0%,8%,92%,100% {transform:translate(0,0)}
+  33%,66% {transform:translate(var(--meet-x),var(--meet-y))}
+}
+@keyframes crew-steps {
+  0%,8%,33%,66%,92%,100% {transform:rotate(0)}
+  13%,24%,71%,83% {transform:rotate(var(--stride-angle))}
+  18%,28%,77%,88% {transform:rotate(calc(-1 * var(--stride-angle)))}
+}
+@keyframes crew-exchange {
+  0%,32%,70%,100% {transform:rotate(0)}
+  42%,62% {transform:rotate(-26deg) translateX(3px)}
+  52% {transform:rotate(-15deg)}
+}
 .company-floor .walking-courier {filter:drop-shadow(1px 2px 1.5px #344c6250)}
 @keyframes staff-idle {from{transform:translateY(0)}to{transform:translateY(-1.3px)}}
 @keyframes staff-desk {from{transform:rotate(-7deg)}to{transform:rotate(12deg)}}
 @keyframes staff-point {from{transform:rotate(10deg)}to{transform:rotate(-26deg)}}
 @keyframes staff-sort {from{transform:rotate(16deg)}to{transform:rotate(-17deg)}}
 @keyframes staff-shift {from{transform:translateX(-1px)}to{transform:translateX(4px)}}
-@keyframes model-bars {from{transform:scaleY(.62);opacity:.54}to{transform:scaleY(1);opacity:1}}
+@keyframes model-bars {from{transform:scaleY(.06);opacity:.35}to{transform:scaleY(1);opacity:1}}
 @keyframes model-draw {to{stroke-dashoffset:-33}}
 @keyframes model-lift {from{transform:translateY(0)}to{transform:translateY(-5px)}}
 @keyframes model-sort {from{transform:translate(-5px,2px)}to{transform:translate(8px,-4px)}}
 @keyframes model-pulse {from{opacity:.42}to{opacity:1}}
 @keyframes model-conveyor {from{transform:translate(-5px,-2.5px)}to{transform:translate(6px,3px)}}
-@keyframes model-route {to{stroke-dashoffset:-18}}
 @keyframes model-truck {from{transform:translate(-14px,-7px)}to{transform:translate(17px,8px)}}
 body.presenting #company-view .company-floor {flex:1;min-height:0}
 body.presenting .company-floor .floor-metrics > div {padding-top:7px;padding-bottom:8px}
@@ -251,4 +264,23 @@ body.presenting .company-floor .map-step-toolbar {padding-top:5px;padding-bottom
 @media (prefers-reduced-motion: reduce) {
   .company-floor .station-model * {animation:none!important}
   .company-floor .station-model {transition:none}
+}
+
+.transfer-panel {margin:19px 0 22px;padding:15px 19px;border:1px solid #d5e3ec;border-radius:16px;background:#fff;color:#253e54}
+.transfer-panel h2 {margin:0 0 12px;font-size:17px;font-weight:650}
+.transfer-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.transfer-card {display:grid;gap:4px;padding:10px 12px;border:1px solid #dce7ee;border-radius:12px;background:#f8fbfd;overflow-wrap:anywhere}
+.transfer-card strong {font-size:13px;font-weight:650}
+.transfer-card strong span {color:#70899b}
+.transfer-step {color:#526b80;font-size:10px}
+.transfer-result {color:#805025;font-size:12px}
+.transfer-moving {border-color:#d6aa83;background:#fffbf6}
+.transfer-empty {grid-column:1/-1;color:#526b80;font-size:13px}
+body.presenting #company-view .transfer-panel {flex:none;margin:7px 0 3px;padding:7px 10px}
+body.presenting #company-view .transfer-panel h2 {margin:0 0 5px;font-size:13px}
+body.presenting #company-view .transfer-card {padding:5px 9px;gap:2px}
+@media (max-width:620px) {
+  .transfer-panel {padding:12px}
+  .transfer-cards {grid-template-columns:1fr}
+  body.presenting #company-view .transfer-cards {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
