@@ -25,12 +25,17 @@ class GameError(Exception):
     pass
 
 class Game:
+    mode = 'synthetic'
+
     def __init__(self, db_path):
         self.lock = threading.RLock()
         self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.execute('CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
         row = self.db.execute('SELECT data FROM snapshot WHERE id=1').fetchone()
         saved = json.loads(row[0]) if row else None
+        if saved and saved.get('mode', 'synthetic') != self.mode:
+            self.db.close()
+            raise GameError('Для живой игры и демо используйте разные базы SQLite.')
         if saved and saved.get('scenario_version') != SCENARIO_VERSION:
             # Preserve the old run under a separate ID because its completed actions
             # cannot be replayed as approvals or deliveries in the new scenario.

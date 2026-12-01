@@ -1,0 +1,12 @@
+.live-game [hidden]{display:none!important}
+.live-game #cowork-view{overflow:auto}
+.live-game #cowork-screen{height:auto;min-height:0}
+.live-panel{padding:clamp(16px,4vw,36px);background:#fff;border:1px solid #dfe9e7;border-radius:20px}
+.live-panel p{max-width:68ch;line-height:1.55}
+.live-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;padding:0;list-style:none;margin:20px 0}
+.live-roster li{display:grid;align-content:start;gap:6px;padding:8px;background:#f4faf8;border-radius:12px}
+.live-roster button{text-align:left}
+.live-roster button[aria-pressed=true]{border-color:#35836f}
+.live-roster span{padding:0 6px;font-size:.85rem}
+#live-prompt,#live-brief{display:block;width:100%;margin:12px 0;padding:12px;border:1px solid #aebfbc;border-radius:10px;font:inherit;line-height:1.45;resize:vertical}
+#live-readiness{font-weight:600}
