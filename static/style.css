@@ -105,3 +105,119 @@ body.presenting .flow-scroll{background:#fff}
 body.presenting .map-step-toolbar select{display:none}
 body.presenting #company-view{display:flex;flex-direction:column;height:calc(100dvh - 10px)}
 body.presenting #company-view .flow-scroll{height:auto;min-height:0;flex:1}
+
+
+/* The company map is an interactive isometric scene. */
+main:has(#company-view:not(.hidden)) > .page-heading {display:none}
+#company-view .company-intro {padding:30px 0 18px;line-height:1.12}
+.company-intro h1 {margin:0;color:#1b3246;font-size:clamp(28px,4vw,47px);font-weight:680;letter-spacing:-.05em}
+#company-view .company-floor {
+  --floor-dark:#16212a;
+  --floor-panel:#1d2b35;
+  --floor-line:#3c4c56;
+  --floor-muted:#afbec9;
+  --floor-text:#f2f4ee;
+  --floor-amber:#ffd18d;
+  --floor-mint:#8be3cd;
+  display:flex;
+  flex-direction:column;
+  border:1px solid #2e404c;
+  border-radius:20px;
+  overflow:hidden;
+  color:var(--floor-text);
+  background:var(--floor-dark);
+  box-shadow:0 12px 32px #1a2a3a22;
+}
+.floor-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--floor-line);background:#1b2933}
+.floor-metrics > div {position:relative;display:grid;gap:4px;padding:13px 15px 15px;border-right:1px solid var(--floor-line)}
+.floor-metrics > div:last-child {border-right:0}
+.floor-metrics span {color:var(--floor-muted);font-size:11px;line-height:1.25}
+.floor-metrics strong {color:var(--floor-text);font-size:clamp(13px,2.1vw,22px);font-variant-numeric:tabular-nums;line-height:1.1}
+.floor-metrics progress {position:absolute;bottom:0;left:0;width:100%;height:2px;appearance:none;border:0;background:#344853;color:var(--floor-mint)}
+.floor-metrics progress::-webkit-progress-bar {background:#344853}
+.floor-metrics progress::-webkit-progress-value {background:var(--floor-mint)}
+.floor-metrics progress::-moz-progress-bar {background:var(--floor-mint)}
+.company-floor .now-doing {margin:0;border:0;border-bottom:1px solid var(--floor-line);border-radius:0;background:#202f39;color:var(--floor-text)}
+.company-floor .now-doing b {color:var(--floor-text)}
+.company-floor .now-doing span:last-child {color:var(--floor-muted)}
+.company-floor .live-dot {background:var(--floor-mint);box-shadow:0 0 10px #8be3cd77}
+.company-floor .map-step-toolbar {padding:10px 15px;color:var(--floor-text);background:var(--floor-panel);border-bottom:1px solid var(--floor-line)}
+.company-floor .map-step-toolbar strong {font-weight:580}
+.company-floor .map-step-toolbar select {max-width:min(100%,360px);border-color:#516575;background:#273a45;color:var(--floor-text);color-scheme:dark}
+#company-view .company-floor .flow-scroll {background:var(--floor-dark);border:0;border-radius:0}
+.company-floor .flow-scroll::before {color:var(--floor-muted);background:#1d2b35}
+.company-floor .process-svg {background:var(--floor-dark)}
+.company-floor .route-underlay {fill:none;stroke:#141f27;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.company-floor .flow-edge {stroke:#b48a55;stroke-width:1.9;stroke-dasharray:5 5}
+.company-floor .flow-edge.sent {stroke:var(--floor-amber);stroke-width:2.5;stroke-dasharray:none;filter:drop-shadow(0 0 3px #ffd18d66)}
+.company-floor .station-model {color:#738c9b;opacity:.76;transition:opacity .2s}
+.company-floor .on-route .station-model,
+.company-floor .map-finish .station-model {opacity:1;color:#e3a65c}
+.company-floor .working .station-model {color:var(--floor-mint);filter:drop-shadow(0 0 6px #8be3cd40)}
+.company-floor .flow-node .node-card,
+.company-floor .flow-node.collapsed .node-card {fill:#22323e;stroke:#526574;filter:none}
+.company-floor .flow-node.on-route .node-card {stroke:#b0956e}
+.company-floor .flow-node.done:not(.on-route) .node-card {stroke:#487467}
+.company-floor .flow-node.working .node-card,
+.company-floor .flow-node.ready .node-card {fill:#243c42;stroke:var(--floor-mint)}
+.company-floor .flow-node.approval .node-card {fill:#382f28;stroke:var(--floor-amber)}
+.company-floor .flow-node:hover .node-card,
+.company-floor .flow-node:focus-visible .node-card {stroke:#fff2c9;stroke-width:2}
+.company-floor .flow-node .node-name {fill:var(--floor-text);font-size:14px;font-weight:650}
+.company-floor .flow-node .node-number {fill:#afbec9;font-size:10px}
+.company-floor .flow-node .node-status {fill:var(--floor-muted);font-size:10px;text-anchor:start}
+.company-floor .station-status-dot {fill:#8a9eae}
+.company-floor .working .station-status-dot,
+.company-floor .ready .station-status-dot,
+.company-floor .done .station-status-dot {fill:var(--floor-mint)}
+.company-floor .approval .station-status-dot {fill:var(--floor-amber)}
+.company-floor .flow-node .node-summary {fill:#b8c7d2;font-size:10px;text-anchor:start}
+.company-floor .map-card-divider,
+.company-floor .map-dock-divider {stroke:var(--floor-line)}
+.company-floor .flow-node.expanded .map-explanation {height:52px;padding:5px 7px;background:#1a2934;color:#c9d4db;font-size:9px}
+.company-floor .flow-node.expanded .map-explanation b {margin-bottom:2px;color:#eddaac;font-weight:600}
+.company-floor .map-finish .node-card {fill:#25343e;stroke:#647985}
+.company-floor .map-finish circle {fill:#334d55}
+.company-floor .map-finish .finish-icon {fill:#c5e1dc;font-size:15px}
+.company-floor .map-finish.complete .node-card {fill:#233e41;stroke:var(--floor-mint)}
+.company-floor .map-finish.complete circle {fill:#376059}
+.company-floor .finish-title {fill:var(--floor-text)}
+.company-floor .finish-detail,
+.company-floor .map-empty,
+.company-floor .map-stage-heading {fill:var(--floor-muted);font-size:11px}
+.company-floor .moving-message rect {fill:#233440;stroke:#597381}
+.company-floor .moving-message text {fill:var(--floor-text);font-size:11px}
+.company-floor .moving-message .packet-text {fill:var(--floor-amber);font-size:11px}
+.company-floor .moving-message .packet-caption {fill:var(--floor-muted);font-size:9px}
+.company-floor .working .model-pulse {animation:model-pulse 1.15s ease-in-out infinite alternate}
+.company-floor .working .model-bar {transform-box:fill-box;transform-origin:bottom;animation:model-bars 1.4s var(--delay,0ms) ease-in-out infinite alternate}
+.company-floor .working .model-profile {animation:model-pulse 1.25s var(--delay,0ms) ease-in-out infinite alternate}
+.company-floor .working .design-stroke {stroke-dasharray:11 22;animation:model-draw 1.45s linear infinite}
+.company-floor .working .model-document {animation:model-lift 1.6s var(--delay,0ms) ease-in-out infinite alternate}
+.company-floor .working .model-sort {animation:model-sort 1.6s ease-in-out infinite alternate}
+.company-floor .working .model-conveyor {animation:model-conveyor 1.6s linear infinite}
+.company-floor .working .model-route {stroke-dasharray:5 4;animation:model-route 1s linear infinite}
+.company-floor .working .model-truck {animation:model-truck 2.45s ease-in-out infinite alternate}
+.company-floor .scene-paused .station-model * {animation-play-state:paused!important}
+.company-floor .data-parcel {filter:drop-shadow(0 0 7px #ffbd60)}
+@keyframes model-bars {from{transform:scaleY(.62);opacity:.54}to{transform:scaleY(1);opacity:1}}
+@keyframes model-draw {to{stroke-dashoffset:-33}}
+@keyframes model-lift {from{transform:translateY(0)}to{transform:translateY(-5px)}}
+@keyframes model-sort {from{transform:translate(-5px,2px)}to{transform:translate(8px,-4px)}}
+@keyframes model-pulse {from{opacity:.42}to{opacity:1}}
+@keyframes model-conveyor {from{transform:translate(-5px,-2.5px)}to{transform:translate(6px,3px)}}
+@keyframes model-route {to{stroke-dashoffset:-18}}
+@keyframes model-truck {from{transform:translate(-14px,-7px)}to{transform:translate(17px,8px)}}
+body.presenting #company-view .company-floor {flex:1;min-height:0}
+body.presenting .company-floor .floor-metrics > div {padding-top:7px;padding-bottom:8px}
+body.presenting .company-floor .map-step-toolbar {padding-top:5px;padding-bottom:5px}
+@media (max-width:620px) {
+  #company-view .company-intro {padding:19px 0 12px}
+  .floor-metrics > div {padding:9px 6px 11px}
+  .floor-metrics span {font-size:9px}
+  .floor-metrics strong {font-size:12px}
+}
+@media (prefers-reduced-motion: reduce) {
+  .company-floor .station-model * {animation:none!important}
+  .company-floor .station-model {transition:none}
+}

@@ -7,9 +7,21 @@
 <main><div class="page-heading collaboration-heading"><div class="hero-object" aria-hidden="true"><img src="./hero-team.png" alt=""></div><div class="hero-copy"><h1>Бизнес-игра<br><span>акселератора</span></h1></div><button class="button human-start" data-view="cowork">Открыть рабочее место стола →</button></div>
 <div class="workspace"><section class="primary">
 <div id="company-view">
-<div class="game-section-title"><span>ОТ ПОРУЧЕНИЯ</span> К РЕЗУЛЬТАТУ</div>
+<div class="game-section-title company-intro">
+  <h1>Бизнес-игра акселератора</h1>
+</div>
 <div class="demo-player"><button id="quick-demo" class="button primary-button">▶ Показать совместную работу</button><div class="speed-switch" aria-label="Скорость эмуляции"><span>Скорость</span><button data-speed="1">×1</button><button data-speed="2">×2</button><button data-speed="4">×4</button><button data-speed="8">×8</button><button data-speed="16">×16</button></div><button data-start-table-demo class="button ghost">▶ Показать работу за столами</button><button id="present-mode" class="button ghost">⛶ На большой экран</button><button id="flow-pause" class="button ghost">Ⅱ Пауза</button></div>
-<div id="now-doing" class="now-doing" aria-live="polite"></div><div class="map-step-toolbar"><strong id="map-step-label"></strong><label class="sr-only" for="map-step">Показать шаг на карте</label><select id="map-step"></select></div><div class="flow-scroll"><div id="process-map"></div></div>
+<div class="company-floor">
+  <div class="floor-metrics" aria-label="Результаты игры">
+    <div><span>Завершено шагов</span><strong id="map-progress-count">0 / 14</strong><progress id="map-progress" value="0" max="14" aria-label="Завершено шагов"></progress></div>
+    <div><span>Тираж</span><strong id="map-quantity">—</strong></div>
+    <div><span>КП получено</span><strong id="map-quote-count">0 / 3</strong></div>
+    <div><span>Доставлено</span><strong id="map-delivered">—</strong></div>
+  </div>
+  <div id="now-doing" class="now-doing" aria-live="polite"></div>
+  <div class="map-step-toolbar"><strong id="map-step-label"></strong><label class="sr-only" for="map-step">Показать шаг на карте</label><select id="map-step"></select></div>
+  <div class="flow-scroll"><div id="process-map"></div></div>
+</div>
 <div class="conversation-preview"><div class="section-title"><div><h2>Агенты разговаривают</h2></div><button class="button ghost" data-view="conversation">Весь диалог →</button></div><div id="conversation-preview"></div></div>
 <div id="approval" class="approval hidden"></div>
 </div>
