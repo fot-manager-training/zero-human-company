@@ -93,14 +93,16 @@ class LiveHandler(Handler):
             return
         if path == '/api/state':
             return self.respond(200, {**self.server.game.snapshot(), 'operator': role == 'host'})
-        live_assets = {'/': ('index.html', 'text/html'), '/live.js': ('live.js', 'text/javascript'),
+        if path in ('/admin', '/admin/') and role != 'host':
+            return self.respond(403, {'error': 'Пульт доступен ведущему.'})
+        live_assets = {'/': ('live.html', 'text/html'), '/admin': ('live.html', 'text/html'),
+                       '/admin/': ('live.html', 'text/html'), '/live.js': ('live.js', 'text/javascript'),
                        '/live.css': ('live.css', 'text/css')}
         if path in live_assets:
             asset, mime = live_assets[path]
             body = (ROOT / 'static' / asset).read_bytes()
-            if path == '/':
-                body = body.replace(b'</head>', b'<link rel="stylesheet" href="./live.css"></head>')
-                body = body.replace(b'<script src="./app.js">', b'<script src="./live.js"></script><script src="./app.js">')
+            if path in ('/admin', '/admin/'):
+                body = body.replace(b'data-screen="projection"', b'data-screen="admin"')
             self.send_response(200)
             self.send_header('Content-Type', mime + '; charset=utf-8')
             self.send_header('Cache-Control', 'no-store')

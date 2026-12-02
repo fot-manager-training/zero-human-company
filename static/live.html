@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Бизнес-игра акселератора</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/live.css">
+</head>
+<body class="live-game" data-screen="projection">
+  <header class="event-header">
+    <strong class="event-brand">HUMAN <span>+</span> AI TEAM</strong>
+    <div class="event-header-actions">
+      <span id="event-connection" role="status">Подключаемся…</span>
+      <button id="event-screen-button" class="button ghost" type="button">Во весь экран</button>
+    </div>
+  </header>
+  <main class="event-main">
+    <div class="event-title">
+      <h1>Бизнес-игра акселератора</h1>
+      <span id="event-status" class="event-status" role="status">Ожидание запуска</span>
+    </div>
+    <div class="event-board">
+      <section id="event-map" class="event-map" aria-label="Ход игры">
+        <div class="company-floor">
+          <div class="floor-metrics" aria-label="Результаты игры">
+            <div><span>Завершено шагов</span><strong id="map-progress-count">—</strong><progress id="map-progress" value="0" max="14" aria-label="Завершено шагов"></progress></div>
+            <div><span>Тираж</span><strong id="map-quantity">—</strong></div>
+            <div><span>КП получено</span><strong id="map-quote-count">—</strong></div>
+            <div><span>Доставлено</span><strong id="map-delivered">—</strong></div>
+          </div>
+          <div class="map-step-toolbar"><strong id="map-step-label" aria-live="polite"></strong></div>
+          <div class="flow-scroll"><div id="process-map"></div></div>
+        </div>
+        <section class="transfer-panel" aria-labelledby="transfer-title">
+          <h2 id="transfer-title">Передачи между столами</h2>
+          <ul id="transfer-cards" class="transfer-cards" aria-live="polite"></ul>
+        </section>
+      </section>
+    </div>
+  </main>
+  <div id="toast" role="status"></div>
+  <script src="/visualization.js"></script>
+  <script src="/live.js"></script>
+</body>
+</html>

@@ -494,18 +494,19 @@ window.GameVisuals = (() => {
     graph(s);
     const step = s.steps[(selectedStep ?? s.step) - 1];
     const picker = $('#map-step');
-    if (!picker.options.length) {
+    if (picker && !picker.options.length) {
       picker.innerHTML = '<option value="">Текущий шаг</option>' +
         s.steps.map(x=>`<option value="${x.number}">${x.number}. ${h(x.title)}</option>`).join('');
     }
-    picker.value = selectedStep ?? '';
+    if (picker) picker.value = selectedStep ?? '';
     $('#map-step-label').textContent = `Шаг ${step.number} из ${s.steps.length} · ${step.title}`;
+    if (s.mode === 'live') return;
     const active=s.agents.filter(a=>a.status==='working');
     const gate=s.agents[s.approval_table-1].status==='approval';
     $('#now-doing').classList.toggle('hidden',s.complete);
     if(s.complete)$('#now-doing').innerHTML='';
-    else $('#now-doing').innerHTML=`<span class="live-dot"></span><div><b id="game-status">${!s.started?(s.mode==='live'?'Готовность к запуску':'Начните с задачи человека'):!s.running?'Прогон на паузе':gate?'Решение ведущего':active.length?active.map(a=>a.name).join(' + '):'Ожидание поручения'}</b><span>${!s.started?(s.mode==='live'?'Общий пуск доступен после подключения девяти столов.':'Откройте GigaCoWork своего стола или запустите пример совместной работы.'):s.paused_reason?h(s.paused_reason):gate?(s.config.auto_approve?'В этом автопоказе решение капитана воспроизводится по сценарию.':'Подтвердите оплату и заключение договоров.'):active.length?s.steps[s.step-1].title:'Все результаты и сообщения сохраняются в журнале.'}</span></div>`;
-    if(gate&&(s.mode!=='live'||s.operator))$('#now-doing').insertAdjacentHTML('beforeend',`<button data-scene-approve class="button primary-button" ${s.order.total>s.config.budget||(s.mode==='live'&&!s.running)?'disabled':''}>${s.order.total>s.config.budget?'Лимит превышен':`Согласовать ${s.order.total.toLocaleString('ru-RU')} ₽`}</button>`);
+    else $('#now-doing').innerHTML=`<span class="live-dot"></span><div><b id="game-status">${!s.started?'Начните с задачи человека':!s.running?'Прогон на паузе':gate?'Решение ведущего':active.length?active.map(a=>a.name).join(' + '):'Ожидание поручения'}</b><span>${!s.started?'Откройте GigaCoWork своего стола или запустите пример совместной работы.':s.paused_reason?h(s.paused_reason):gate?(s.config.auto_approve?'В этом автопоказе решение капитана воспроизводится по сценарию.':'Подтвердите оплату и заключение договоров.'):active.length?s.steps[s.step-1].title:'Все результаты и сообщения сохраняются в журнале.'}</span></div>`;
+    if(gate)$('#now-doing').insertAdjacentHTML('beforeend',`<button data-scene-approve class="button primary-button" ${s.order.total>s.config.budget?'disabled':''}>${s.order.total>s.config.budget?'Лимит превышен':`Согласовать ${s.order.total.toLocaleString('ru-RU')} ₽`}</button>`);
     const messages=s.events.filter(e=>['transfer','dialogue','human','ingress'].includes(e.kind));
     $('#conversation-preview').innerHTML=messages.slice(-3).map(e=>conversation(e,s)).join('')||'<div class="empty">После запуска здесь появятся сообщения между столами.</div>';
     const filter=$('#conversation-filter');
@@ -513,10 +514,11 @@ window.GameVisuals = (() => {
     const value=filter.value;
     $('#conversation-list').innerHTML=messages.filter(e=>value==='all'||e.table===Number(value)||e.data?.from===Number(value)||e.data?.to===Number(value)).map(e=>conversation(e,s)).join('')||'<div class="empty">Пока нет сообщений. Запустите игру или выберите другой стол.</div>';
     document.querySelectorAll('[data-speed]').forEach(el=>el.classList.toggle('active',Number(el.dataset.speed)===s.config.speed));
-    if(s.mode!=='live')$('#quick-demo').textContent=s.complete?'↺ Повторить автопрогон':s.started?'↺ Повторить совместную работу':'▶ Показать совместную работу';
+    $('#quick-demo').textContent=s.complete?'↺ Повторить автопрогон':s.started?'↺ Повторить совместную работу':'▶ Показать совместную работу';
   }
   function updatePauseButton(s){
     const pause=$('#flow-pause');
+    if (!pause) return;
     const hasFinishMotion=s.complete&&movers.length>0;
     if(s.complete&&!hasFinishMotion)finishPaused=false;
     pause.disabled=!s.started||(s.complete&&!hasFinishMotion);
@@ -528,7 +530,7 @@ window.GameVisuals = (() => {
     graph(snapshot);
     return true;
   }
-  $('#map-step').addEventListener('change',e=>{
+  $('#map-step')?.addEventListener('change',e=>{
     selectedStep=e.target.value?Number(e.target.value):null;
     for(const m of movers){m.path.remove();m.person.remove()}
     movers=[];

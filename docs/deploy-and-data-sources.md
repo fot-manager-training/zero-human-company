@@ -7,7 +7,8 @@
 | Что | Где находится | Кто использует |
 | --- | --- | --- |
 | Код и история изменений | Репозиторий GitHub, ветка `live-gigacowork-mcp` | Оператор развёртывания |
-| Вебка живой игры | `https://game.example.org/` | Ведущий и наблюдатели |
+| Пульт ведущего | `https://game.example.org/admin` | Ведущий |
+| Экран зала | `https://game.example.org/` | Ведущий и наблюдатели |
 | MCP игры | `https://game.example.org/mcp` | GigaCoWork |
 | Проверка доступности | `https://game.example.org/api/health` | Оператор развёртывания |
 | Веб-файлы | Папка `static/` внутри копии репозитория | Их автоматически отдаёт тот же Python-сервис |
@@ -102,7 +103,7 @@ curl -fsS "https://${GAME_DOMAIN}/api/health"
 
 Caddy выдаст и будет обновлять публичный HTTPS-сертификат после того, как DNS укажет на VPS и будут доступны порты 80 и 443. Для проверки с Mac можно открыть адрес `https://game.example.org/api/health` в браузере.
 
-1. Ведущий открывает `https://game.example.org/` и вводит логин `host`. Пароль берётся из строки `GAME_HOST_TOKEN` файла `/etc/zero-human-company/live.env`. Для просмотра используйте `viewer` и `GAME_VIEWER_TOKEN`.
+1. Ведущий открывает `https://game.example.org/admin` и вводит логин `host`. Пароль берётся из строки `GAME_HOST_TOKEN` файла `/etc/zero-human-company/live.env`. Для проектора откройте `https://game.example.org/` и используйте `viewer` и `GAME_VIEWER_TOKEN` либо кнопку **Открыть экран зала** из пульта.
 2. В GigaCoWork в поле **URL удалённого MCP-сервера** вставьте `https://game.example.org/mcp`. Выберите **Streamable HTTP** и **Токен доступа**. Капитан стола N использует значение `GAME_TABLE_N_TOKEN` из того же файла.
 3. Токены смотрит оператор на сервере. Чтобы вывести только пароль ведущего, используйте `sudo sed -n 's/^GAME_HOST_TOKEN=//p' /etc/zero-human-company/live.env`. Для стола 2 замените имя переменной на `GAME_TABLE_2_TOKEN`. Передавайте капитану только токен его стола.
 

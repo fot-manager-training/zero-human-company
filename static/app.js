@@ -4,8 +4,6 @@ const money = n => new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}).form
 const states = {waiting:'Ожидает',ready:'Ваш ход',working:'Работает',approval:'Согласование',done:'Готово'};
 const colors = ['#607aa8','#6e9e88','#ae9765','#a58bb4','#6c9d9c','#7b8da4','#c29a6a','#6c9eaf','#859f79','#b98c94'];
 const icons = ['case','list','calc','pencil','glass','case','box','box','list','gift'];
-const liveUI = window.LiveGameUI;
-let presenceKey;
 let state, selected = 1, currentView='company', lastRevision=-1, pollBusy=false, modalAgent=null, toastTimer, quickPending=false, tableDemoPending=false;
 function avatar(a){
  const n=a.id, c=colors[n-1], hair=['#574d46','#554840','#414850','#6b493b','#64584a'][n%5];
@@ -20,20 +18,19 @@ function avatar(a){
 }
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),5000)}
 async function api(path, payload){const r=await (window.gameTransport || fetch)(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw Error(data.error||'Ошибка сервера');await refresh();return data;}
-async function refresh(){if(pollBusy)return;pollBusy=true;try{const r=await (window.gameTransport || fetch)('/api/state');if(!r.ok)throw Error();const next=await r.json();$('#connection').textContent='';if(next.revision!==lastRevision||next.id!==state?.id||next.presence?.map(p=>p.online).join(',')!==presenceKey){state=next;lastRevision=next.revision;presenceKey=next.presence?.map(p=>p.online).join(',');render();}}catch{$('#connection').textContent='Нет связи · повторяем…';}finally{pollBusy=false}}
+async function refresh(){if(pollBusy)return;pollBusy=true;try{const r=await (window.gameTransport || fetch)('/api/state');if(!r.ok)throw Error();const next=await r.json();$('#connection').textContent='';if(next.revision!==lastRevision||next.id!==state?.id){state=next;lastRevision=next.revision;render();}}catch{$('#connection').textContent='Нет связи · повторяем…';}finally{pollBusy=false}}
 function time(t){return new Date(t*1000).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 function render(){
  const o=state.order;
  const approval=state.agents[state.approval_table-1].status==='approval';
  $('#approval').classList.toggle('hidden',!approval);
- if(approval) $('#approval').innerHTML=`<div><strong>Финансы ждут согласования</strong><p>Тираж ${o.quantity} шт. · смета ${money(o.total)} ₽ · лимит ${money(state.config.budget)} ₽</p><p>${o.total>state.config.budget?'Лимит превышен. Создайте новую игру и скорректируйте бюджет.':'Макет утверждён. Подтвердите оплату и оформление трёх договоров.'}</p></div>${!liveUI||state.operator?`<button id="approve" class="button" ${o.total>state.config.budget||(liveUI&&!state.running)?'disabled':''}>✓ Согласовать</button>`:''}`;
+ if(approval) $('#approval').innerHTML=`<div><strong>Финансы ждут согласования</strong><p>Тираж ${o.quantity} шт. · смета ${money(o.total)} ₽ · лимит ${money(state.config.budget)} ₽</p><p>${o.total>state.config.budget?'Лимит превышен. Создайте новую игру и скорректируйте бюджет.':'Макет утверждён. Подтвердите оплату и оформление трёх договоров.'}</p></div><button id="approve" class="button" ${o.total>state.config.budget?'disabled':''}>✓ Согласовать</button>`;
  $('#journal').innerHTML=state.events.slice().reverse().map(e=>`<article class="journal-row"><time>${time(e.time)}<br>МСК · #${e.id}${e.step?`<br>Шаг ${e.step}`:''}</time><div><strong>${e.table?'СТОЛ '+e.table+' · '+esc(state.agents[e.table-1].name):'КОМПАНИЯ'} / ${esc(e.kind)}</strong>${esc(e.text)}${e.data?`<pre>${esc(JSON.stringify(e.data,null,2))}</pre>`:''}</div></article>`).join('')||'<div class="empty">Пока нет событий. Пора дать компании первое поручение.</div>';
- window.GameVisuals.render(state);renderWorkspace();if(modalAgent!==null)renderDetail(modalAgent);
+ window.GameVisuals.render(state);window.CoWork.render(state,selected);if(modalAgent!==null)renderDetail(modalAgent);
 }
-function renderWorkspace(){if(liveUI)liveUI.render(state,selected);else window.CoWork.render(state,selected);}
-function selectTable(n,openScreen=false,scripted=false){if(window.CoWork.isPlaying()&&!scripted){toast('Остановите автопоказ, чтобы выбрать другой стол вручную.');return}selected=n;if(openScreen||currentView==='cowork'){const url=new URL(location.href);url.searchParams.set('table',n);history.replaceState(null,'',url)}renderWorkspace();if(openScreen)showView('cowork');}
-function showView(view){currentView=view;document.body.classList.toggle('cowork-active',view==='cowork');if(view==='cowork')window.scrollTo(0,0);for(const key of ['company','cowork','conversation','architecture','journal'])$('#'+key+'-view').classList.toggle('hidden',view!==key);document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===view));history.replaceState(null,'','#'+view);}
-function renderDetail(n){const a=state.agents[n-1];$('#agent-detail').innerHTML=`<div class="detail-avatar">${avatar(a)}</div><div class="dialog-eyebrow">СТОЛ ${String(n).padStart(2,'0')} / ${states[a.status]}</div><h2>${esc(a.name)}</h2><p>${esc(a.task)}</p><div class="detail-task">${esc(liveUI?a.task:a.instruction)}<br><small>${liveUI?'Агент получает задания и возвращает результаты через игровой коннектор.':'Демонстрационный движок исполняет фиксированные правила этой роли.'}</small></div>${a.output?'<h3>Результат работы</h3><table class="result-table">'+Object.entries(a.output).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(typeof v==='object'?Object.entries(v).map(([k,v])=>`Стол ${k}: ${v}`).join(' · '):v)}</td></tr>`).join('')+'</table>':'<p>Результат появится после выполнения задачи агентом.</p>'}<div class="dialog-actions"><button class="button primary-button" data-open-workspace="${n}">${liveUI?'Подключение стола':'Открыть GigaCoWork стола'} →</button></div>`}
+function selectTable(n,openScreen=false,scripted=false){if(window.CoWork.isPlaying()&&!scripted){toast('Остановите автопоказ, чтобы выбрать другой стол вручную.');return}selected=n;if(openScreen||currentView==='cowork'){const url=new URL(location.href);url.searchParams.set('table',n);history.replaceState(null,'',url)}window.CoWork.render(state,selected);if(openScreen)showView('cowork');}
+function showView(view){currentView=view;document.body.classList.toggle('cowork-active',view==='cowork');if(view==='cowork')window.scrollTo(0,0);for(const key of ['company','cowork','conversation','journal'])$('#'+key+'-view').classList.toggle('hidden',view!==key);document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===view));history.replaceState(null,'','#'+view);}
+function renderDetail(n){const a=state.agents[n-1];$('#agent-detail').innerHTML=`<div class="detail-avatar">${avatar(a)}</div><div class="dialog-eyebrow">СТОЛ ${String(n).padStart(2,'0')} / ${states[a.status]}</div><h2>${esc(a.name)}</h2><p>${esc(a.task)}</p><div class="detail-task">${esc(a.instruction)}<br><small>Демонстрационный движок исполняет фиксированные правила этой роли.</small></div>${a.output?'<h3>Результат работы</h3><table class="result-table">'+Object.entries(a.output).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(typeof v==='object'?Object.entries(v).map(([k,v])=>`Стол ${k}: ${v}`).join(' · '):v)}</td></tr>`).join('')+'</table>':'<p>Результат появится после выполнения задачи агентом.</p>'}<div class="dialog-actions"><button class="button primary-button" data-open-workspace="${n}">Открыть GigaCoWork стола →</button></div>`}
 async function safe(fn){try{await fn()}catch(e){toast(e.message)}}
 document.addEventListener('click',e=>{
  const view=e.target.closest('[data-view]');if(view)showView(view.dataset.view);
@@ -63,14 +60,14 @@ $('#flow-pause').onclick=()=>safe(()=>{
 });
 $('#conversation-filter').onchange=()=>window.GameVisuals.render(state);
 document.addEventListener('keydown',e=>{const agent=e.target.closest('[data-agent]');if(agent&&(e.key==='Enter'||e.key===' ')){e.preventDefault();agent.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
-window.addEventListener('hashchange',()=>{const view=location.hash.slice(1);if(['company','cowork','conversation','architecture','journal'].includes(view))showView(view)});
+window.addEventListener('hashchange',()=>{const view=location.hash.slice(1);if(['company','cowork','conversation','journal'].includes(view))showView(view)});
 async function init(){
  const requestedTable=Number(new URL(location.href).searchParams.get('table'));
  const table=requestedTable===10?8:requestedTable;
  if(Number.isInteger(table)&&table>=1&&table<=9)selected=table;
  await refresh();
  const initialView=location.hash.slice(1)||(table>=1&&table<=9?'cowork':'');
- if(['company','cowork','conversation','architecture','journal'].includes(initialView))showView(initialView);
- setInterval(refresh,liveUI?1000:250);
+ if(['company','cowork','conversation','journal'].includes(initialView))showView(initialView);
+ setInterval(refresh,250);
 }
 init();

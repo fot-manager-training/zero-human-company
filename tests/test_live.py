@@ -42,6 +42,8 @@ class LiveGameTests(unittest.TestCase):
             response = error
         with response:
             payload = response.read()
+            if response.headers.get_content_type() == 'text/html':
+                return response.status, payload.decode()
             return response.status, json.loads(payload) if payload else None
 
     def rpc(self, table, method, params=None):
@@ -78,6 +80,22 @@ class LiveGameTests(unittest.TestCase):
                          ['game_register', 'game_next', 'game_submit', 'game_block'])
         with self.assertRaisesRegex(GameError, 'разные базы'):
             Game(self.path)
+
+    def test_operator_route_and_projection(self):
+        self.assertEqual(self.request('/admin')[0], 401)
+        self.assertEqual(self.request('/admin', player='viewer')[0], 403)
+        status, page = self.request('/admin', player='host')
+        self.assertEqual(status, 200)
+        self.assertIn('data-screen="admin"', page)
+        status, page = self.request('/', player='viewer')
+        self.assertEqual(status, 200)
+        self.assertIn('data-screen="projection"', page)
+        self.assertNotIn('architecture-view', page)
+        self.assertEqual(self.request('/architecture.svg', player='host')[0], 404)
+
+        game_id = self.game.snapshot()['id']
+        self.assertEqual(self.request('/api/action', {'action': 'reset', 'game_id': game_id}, player='host')[0], 200)
+        self.assertEqual(self.request('/api/action', {'action': 'reset', 'game_id': game_id}, player='host')[0], 400)
 
     def test_nine_mcp_clients_run_the_14_steps(self):
         self.assertEqual(self.request('/api/action', {'action': 'start'}, player='host')[0], 400)

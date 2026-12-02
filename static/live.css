@@ -1,12 +1,64 @@
-.live-game [hidden]{display:none!important}
-.live-game #cowork-view{overflow:auto}
-.live-game #cowork-screen{height:auto;min-height:0}
-.live-panel{padding:clamp(16px,4vw,36px);background:#fff;border:1px solid #dfe9e7;border-radius:20px}
-.live-panel p{max-width:68ch;line-height:1.55}
-.live-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;padding:0;list-style:none;margin:20px 0}
-.live-roster li{display:grid;align-content:start;gap:6px;padding:8px;background:#f4faf8;border-radius:12px}
-.live-roster button{text-align:left}
-.live-roster button[aria-pressed=true]{border-color:#35836f}
-.live-roster span{padding:0 6px;font-size:.85rem}
-#live-prompt,#live-brief{display:block;width:100%;margin:12px 0;padding:12px;border:1px solid #aebfbc;border-radius:10px;font:inherit;line-height:1.45;resize:vertical}
-#live-readiness{font-weight:600}
+body.live-game {padding:0; background:#f3f8fa; color:#203247}
+.live-game [hidden] {display:none!important}
+.live-game .event-header {max-width:none; min-height:66px; height:auto; margin:0; padding:10px clamp(16px,4vw,48px); display:flex; align-items:center; justify-content:space-between; gap:16px; background:#fff; border-bottom:1px solid #dfeaf0}
+.event-header-actions .button,.event-control-actions .button,.event-gate .button,.event-log-tools .button {min-height:42px; font-size:14px; text-decoration:none}
+.event-header-actions .button.ghost,.event-control-actions .button.ghost,.event-log-tools .button.ghost {color:#315777}
+.event-brand {font-size:clamp(13px,1.35vw,18px); white-space:nowrap; letter-spacing:.06em}
+.event-brand span {color:#237352}
+.event-header-actions,.event-control-actions,.event-log-tools {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+#event-connection {font-size:13px; color:#8f4e11}
+.live-game .event-main {max-width:1600px; margin:auto; padding:0 clamp(12px,3vw,36px) 25px}
+.event-title {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:20px 0 14px}
+.event-title h1 {margin:0; font-size:clamp(24px,3.8vw,42px); line-height:1.16; letter-spacing:-.04em}
+.event-status {padding:6px 12px; border-radius:20px; background:#e4f0f8; color:#28557a; font-weight:700; font-size:13px}
+.event-controls,.event-gate {display:flex; justify-content:space-between; align-items:center; gap:14px; padding:16px 18px; border:1px solid #dfeaf0; border-radius:16px; background:#fff; margin-bottom:14px}
+.event-controls h2,.event-gate h2,.event-panel-heading h2 {margin:0; font-size:18px}
+.event-controls p,.event-gate p {margin:5px 0 0; line-height:1.4}
+.event-issue {color:#8f4e11; font-weight:600}
+.event-gate {background:#fff7e6; border-color:#eed6a1}
+.event-board {display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:15px}
+.live-game[data-screen=admin] .event-board {grid-template-columns:minmax(0,1fr) minmax(295px,345px)}
+.event-map {min-width:0}
+.live-game .company-floor {margin:0; background:#fff; border-radius:16px; border-color:#dfeaf0}
+.live-game .flow-scroll {height:auto; min-height:0}
+.live-game .company-floor #process-map {min-width:0; width:100%; min-height:0}
+.live-game[data-screen=admin] .company-floor #process-map {min-width:690px}
+.live-game .map-step-toolbar strong {line-height:1.35}
+.live-game .transfer-panel {margin:12px 0 0}
+.live-game .transfer-panel h2 {font-size:15px}
+.event-tables,.event-journal {padding:16px; background:#fff; border:1px solid #dfeaf0; border-radius:16px}
+.event-panel-heading {display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px}
+#live-readiness {color:#28557a; font-variant-numeric:tabular-nums}
+#live-roster {list-style:none; padding:0; margin:0; display:grid; gap:5px}
+#live-roster button {display:grid; width:100%; grid-template-columns:28px 1fr auto; align-items:center; gap:7px; padding:8px; text-align:left; color:inherit; border:1px solid #e8f0f4; border-radius:10px; background:#f8fbfc; font:inherit; cursor:pointer}
+#live-roster button:hover {border-color:#9bbbd4}
+#live-roster small {display:block; overflow-wrap:anywhere; color:#4b6176; font-size:12px}
+.event-table-number {font-size:12px; font-weight:700; color:#526d86}
+.event-table-status {font-size:11px; font-weight:700; color:#536478; padding:3px 6px; border-radius:9px; background:#e9eef2; white-space:nowrap}
+.event-table-status[data-online=true] {color:#226040; background:#dff2e7}
+.event-journal {margin-top:15px}
+.event-journal summary {cursor:pointer; font-weight:700}
+.event-log-tools {justify-content:space-between; margin:12px 0}
+.event-log-row {display:grid; grid-template-columns:104px minmax(0,1fr); gap:12px; padding:10px 0; border-bottom:1px solid #e8f0f4}
+.event-log-row time {font-variant-numeric:tabular-nums; color:#4b6176}
+.event-log-row p {margin:4px 0 0; overflow-wrap:anywhere; white-space:pre-wrap}
+.live-game dialog {max-height:90dvh; overflow:auto}
+#live-prompt,#live-brief {display:block; width:100%; margin:8px 0 14px; padding:10px; border:1px solid #aebfbc; border-radius:10px; font:inherit; line-height:1.4; resize:vertical}
+.live-game[data-screen=projection] .event-main {max-width:1800px}
+.live-game[data-screen=projection] .event-header {min-height:54px}
+.live-game[data-screen=projection] .event-title {padding:12px 0 10px}
+.live-game[data-screen=projection] .floor-metrics > div {padding-top:8px; padding-bottom:8px}
+.live-game[data-screen=projection] #process-map {max-width:min(100%, calc((100dvh - 335px) * 1.86)); margin:auto}
+.live-game[data-screen=projection] .flow-scroll {background:#f7fbfd}
+@media (max-width:950px) {
+  .live-game[data-screen=admin] .event-board {grid-template-columns:minmax(0,1fr)}
+  .event-tables {grid-row:1}
+  #live-roster {grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+  .live-game[data-screen=projection] #process-map {max-width:none}
+}
+@media (max-width:550px) {
+  .event-controls,.event-gate {align-items:flex-start; flex-direction:column}
+  .event-log-row {grid-template-columns:1fr; gap:3px}
+  .live-game .event-header {align-items:flex-start}
+  .event-header-actions {justify-content:flex-end}
+}

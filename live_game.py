@@ -75,6 +75,8 @@ class LiveGame(Game):
         with self.changed:
             s = self.state
             name = payload.get('action')
+            if payload.get('game_id', s['id']) != s['id']:
+                raise GameError('Текущий прогон сменился. Проверьте состояние игры.')
             if name == 'start':
                 if s['started']:
                     raise GameError('Заказ уже запущен.')
