@@ -25,12 +25,17 @@ class GameError(Exception):
     pass
 
 class Game:
+    mode = 'synthetic'
+
     def __init__(self, db_path):
         self.lock = threading.RLock()
         self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.execute('CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
         row = self.db.execute('SELECT data FROM snapshot WHERE id=1').fetchone()
         saved = json.loads(row[0]) if row else None
+        if saved and saved.get('mode', 'synthetic') != self.mode:
+            self.db.close()
+            raise GameError('Для живой игры и демо используйте разные базы SQLite.')
         if saved and saved.get('scenario_version') != SCENARIO_VERSION:
             # Preserve the old run under a separate ID because its completed actions
             # cannot be replayed as approvals or deliveries in the new scenario.
@@ -281,7 +286,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split('?')[0]
         if path == '/api/state': return self.respond(200, self.server.game.snapshot())
         if path == '/api/health': return self.respond(200, {'ok': True, 'mode': 'synthetic'})
-        files = {'/': ('index.html','text/html'), '/app.js': ('app.js','text/javascript'), '/style.css': ('style.css','text/css'), '/architecture.svg': ('architecture.svg','image/svg+xml'), '/visualization.js': ('visualization.js','text/javascript'), '/cowork.js': ('cowork.js','text/javascript'), '/guide.js': ('guide.js','text/javascript'), '/process.svg': ('process.svg','image/svg+xml'), '/request.svg': ('request.svg','image/svg+xml'), '/states.svg': ('states.svg','image/svg+xml'), '/hero-team.png': ('hero-team.png','image/png'), '/business-data.js': ('business-data.js','text/javascript'), '/workbench.js': ('workbench.js','text/javascript')}
+        files = {'/': ('index.html','text/html'), '/app.js': ('app.js','text/javascript'), '/style.css': ('style.css','text/css'), '/visualization.js': ('visualization.js','text/javascript'), '/cowork.js': ('cowork.js','text/javascript'), '/hero-team.png': ('hero-team.png','image/png'), '/business-data.js': ('business-data.js','text/javascript'), '/workbench.js': ('workbench.js','text/javascript')}
         if path not in files: return self.respond(404, {'error': 'Не найдено'})
         name, mime = files[path]; body = (ROOT/'static'/name).read_bytes()
         self.send_response(200); self.send_header('Content-Type', mime+'; charset=utf-8'); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)

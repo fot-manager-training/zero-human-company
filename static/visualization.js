@@ -432,7 +432,7 @@ window.GameVisuals = (() => {
       const [x,y]=points[a.id],expanded=involved.has(a.id);
       const label=h(a.name);
       const outgoing=sent.findLast(e=>e.data.from===a.id);
-      const dialogue=s.events.findLast(e=>e.kind==='dialogue'&&e.table===a.id);
+      const dialogue=s.events.findLast(e=>e.kind==='dialogue'&&e.table===a.id&&(s.mode!=='live'||e.step===s.step));
       const note=a.status==='approval'?['Решение капитана','Подтвердите оплату и оформление договоров.']:a.status==='working'?['Работа помощника',dialogue?.text??a.task]:['Передача результата',outgoing?.data.label??a.task];
       const active=workers.has(a.id), zone=external.has(a.id)?'external':'inside';
       svg+=`<g class="flow-node agent ${zone} ${a.status} ${expanded?'expanded':'collapsed'} ${active?'island-working':''} ${a.id===8&&(truckOut||delivered)?'truck-out':''}" data-agent="${a.id}" data-zone="${zone}" tabindex="0" role="button" aria-label="Стол ${a.id}: ${h(a.name)}, ${zone==='external'?'внешний подрядчик':'отдел компании'}, в команде ${crewSizes[a.id]}, ${status[a.status]}" transform="translate(${x},${y})">
@@ -478,7 +478,7 @@ window.GameVisuals = (() => {
     const from=e.data?.from??e.table??0;
     const to=e.data?.to??null;
     const kind=e.kind==='transfer'?'ПЕРЕДАЧА РЕЗУЛЬТАТА':e.kind==='dialogue'?'РАБОТА АГЕНТА':e.kind==='ingress'?'ВХОДЯЩИЙ ЗАПРОС':e.data?.synthetic?'ЭМУЛЯЦИЯ РЕШЕНИЯ':'РЕШЕНИЕ ЧЕЛОВЕКА';
-    return `<article class="agent-message-row ${e.kind}"><div class="speaker-badge">${from===0?'Ч':String(from).padStart(2,'0')}</div><div class="message-content"><div class="message-route"><b>${h(name(s,from))}</b>${to!==null?`<span>→</span><b>${h(name(s,to))}</b>`:''}<time>${new Date(e.time*1000).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</time></div><p>${h(e.text)}</p><span class="message-kind">${e.step?`ШАГ ${e.step} · `:''}${kind} · СИНТЕТИКА</span></div></article>`;
+    return `<article class="agent-message-row ${e.kind}"><div class="speaker-badge">${from===0?'Ч':String(from).padStart(2,'0')}</div><div class="message-content"><div class="message-route"><b>${h(name(s,from))}</b>${to!==null?`<span>→</span><b>${h(name(s,to))}</b>`:''}<time>${new Date(e.time*1000).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</time></div><p>${h(e.text)}</p><span class="message-kind">${e.step?`ШАГ ${e.step} · `:''}${kind}${s.mode==='live'?'':' · СИНТЕТИКА'}</span></div></article>`;
   }
   function updateMetrics(s,delivered,reportReady){
     const completed=reportReady?s.steps.length:s.step-1;
@@ -494,20 +494,21 @@ window.GameVisuals = (() => {
     graph(s);
     const step = s.steps[(selectedStep ?? s.step) - 1];
     const picker = $('#map-step');
-    if (!picker.options.length) {
+    if (picker && !picker.options.length) {
       picker.innerHTML = '<option value="">Текущий шаг</option>' +
         s.steps.map(x=>`<option value="${x.number}">${x.number}. ${h(x.title)}</option>`).join('');
     }
-    picker.value = selectedStep ?? '';
+    if (picker) picker.value = selectedStep ?? '';
     $('#map-step-label').textContent = `Шаг ${step.number} из ${s.steps.length} · ${step.title}`;
+    if (s.mode === 'live') return;
     const active=s.agents.filter(a=>a.status==='working');
     const gate=s.agents[s.approval_table-1].status==='approval';
     $('#now-doing').classList.toggle('hidden',s.complete);
     if(s.complete)$('#now-doing').innerHTML='';
-    else $('#now-doing').innerHTML=`<span class="live-dot"></span><div><b id="game-status">${!s.started?'Начните с задачи человека':!s.running?'Прогон на паузе':gate?'Решение ведущего':active.length?active.map(a=>a.name).join(' + '):'Ожидание поручения'}</b><span>${!s.started?'Откройте GigaCoWork своего стола или запустите пример совместной работы.':gate?(s.config.auto_approve?'В этом автопоказе решение капитана воспроизводится по сценарию.':'Подтвердите оплату и заключение договоров.'):active.length?s.steps[s.step-1].title:'Все результаты и сообщения сохраняются в журнале.'}</span></div>`;
+    else $('#now-doing').innerHTML=`<span class="live-dot"></span><div><b id="game-status">${!s.started?'Начните с задачи человека':!s.running?'Прогон на паузе':gate?'Решение ведущего':active.length?active.map(a=>a.name).join(' + '):'Ожидание поручения'}</b><span>${!s.started?'Откройте GigaCoWork своего стола или запустите пример совместной работы.':s.paused_reason?h(s.paused_reason):gate?(s.config.auto_approve?'В этом автопоказе решение капитана воспроизводится по сценарию.':'Подтвердите оплату и заключение договоров.'):active.length?s.steps[s.step-1].title:'Все результаты и сообщения сохраняются в журнале.'}</span></div>`;
     if(gate)$('#now-doing').insertAdjacentHTML('beforeend',`<button data-scene-approve class="button primary-button" ${s.order.total>s.config.budget?'disabled':''}>${s.order.total>s.config.budget?'Лимит превышен':`Согласовать ${s.order.total.toLocaleString('ru-RU')} ₽`}</button>`);
     const messages=s.events.filter(e=>['transfer','dialogue','human','ingress'].includes(e.kind));
-    $('#conversation-preview').innerHTML=messages.slice(-3).map(e=>conversation(e,s)).join('')||'<div class="empty">Запустите автопрогон — здесь появится переписка с конкретными результатами.</div>';
+    $('#conversation-preview').innerHTML=messages.slice(-3).map(e=>conversation(e,s)).join('')||'<div class="empty">После запуска здесь появятся сообщения между столами.</div>';
     const filter=$('#conversation-filter');
     if(filter.options.length===1)filter.innerHTML+=[0,...s.agents.map(a=>a.id)].map(n=>`<option value="${n}">${h(name(s,n))}</option>`).join('');
     const value=filter.value;
@@ -517,6 +518,7 @@ window.GameVisuals = (() => {
   }
   function updatePauseButton(s){
     const pause=$('#flow-pause');
+    if (!pause) return;
     const hasFinishMotion=s.complete&&movers.length>0;
     if(s.complete&&!hasFinishMotion)finishPaused=false;
     pause.disabled=!s.started||(s.complete&&!hasFinishMotion);
@@ -528,7 +530,7 @@ window.GameVisuals = (() => {
     graph(snapshot);
     return true;
   }
-  $('#map-step').addEventListener('change',e=>{
+  $('#map-step')?.addEventListener('change',e=>{
     selectedStep=e.target.value?Number(e.target.value):null;
     for(const m of movers){m.path.remove();m.person.remove()}
     movers=[];

@@ -37,7 +37,7 @@ def build(destination):
     data = {'template': template, 'variants': variants, 'brief': DEFAULT_BRIEF, 'last_step': LAST_STEP,
             'step_seconds': STEP_SECONDS, 'approval_step': APPROVAL_STEP, 'approval_request': APPROVAL_REQUEST, 'complete_message': COMPLETE_MESSAGE}
     (destination/'demo-data.js').write_text('window.ZH_DEMO_DATA = '+json.dumps(data, ensure_ascii=False)+';\n')
-    for name in ('app.js', 'style.css', 'local-engine.js', 'architecture.svg', 'visualization.js', 'cowork.js', 'guide.js', 'process.svg', 'request.svg', 'states.svg', 'hero-team.png', 'business-data.js', 'workbench.js'):
+    for name in ('app.js', 'style.css', 'local-engine.js', 'visualization.js', 'cowork.js', 'hero-team.png', 'business-data.js', 'workbench.js'):
         shutil.copyfile(ROOT/'static'/name, destination/name)
     html = (ROOT/'static/index.html').read_text()
     html = html.replace('<script src="./app.js">', '<script src="./demo-data.js"></script><script src="./local-engine.js"></script><script src="./app.js">')
